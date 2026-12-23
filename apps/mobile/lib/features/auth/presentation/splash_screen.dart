@@ -35,6 +35,13 @@ class SplashScreen extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   TextButton(
+                    onPressed: () => context.go('/home'),
+                    child: const Text(
+                      'Explore App',
+                      style: TextStyle(color: AppColors.primaryBlue, fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  TextButton(
                     onPressed: () => context.go('/foundation'),
                     child: const Text(
                       'API Health',

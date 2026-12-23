@@ -59,7 +59,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         password: _passwordController.text,
       );
       if (!mounted) return;
-      context.go(session.onboardingCompleted ? '/foundation' : '/onboarding/persona');
+      context.go(session.onboardingCompleted ? '/home' : '/onboarding/persona');
     } catch (err) {
       _showMessage(_friendlyError(err));
     } finally {
@@ -80,7 +80,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     try {
       final session = await repo.signInWithGoogle();
       if (!mounted) return;
-      context.go(session.onboardingCompleted ? '/foundation' : '/onboarding/persona');
+      context.go(session.onboardingCompleted ? '/home' : '/onboarding/persona');
     } catch (err) {
       _showMessage(_friendlyError(err));
     } finally {

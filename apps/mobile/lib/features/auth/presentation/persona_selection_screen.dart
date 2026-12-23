@@ -29,7 +29,7 @@ class _PersonaSelectionScreenState extends ConsumerState<PersonaSelectionScreen>
           content: Text('Selected "$persona". Enable Firebase on this platform to submit.'),
         ),
       );
-      context.go('/foundation');
+      context.go('/home');
       return;
     }
 
@@ -44,7 +44,7 @@ class _PersonaSelectionScreenState extends ConsumerState<PersonaSelectionScreen>
         dateOfBirth: draft.dateOfBirth,
       );
       if (!mounted) return;
-      context.go('/foundation');
+      context.go('/home');
     } catch (err) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

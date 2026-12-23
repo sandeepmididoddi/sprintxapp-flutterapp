@@ -18,15 +18,20 @@ Tracks SprintX REST API endpoints and WebSocket endpoints by module, authenticat
 | `services/api` | `PATCH /api/v1/me/profile` | Bearer | Updates profile fields (bio, headline, education, experience, etc.) | `IMPLEMENTED` |
 | `services/api` | `DELETE /api/v1/me` | Bearer | Soft-deletes current account (`status=DELETED`, audit logged) | `IMPLEMENTED` |
 | `services/api` | `GET /api/v1/admin/users` | Bearer (`admin` / `moderator`) | Paginated user summaries demonstrating server-side RBAC | `IMPLEMENTED` |
+| `services/api` | `GET /api/v1/users/{user_id}` | Bearer | Public profile with follower/connection/article stats | `IMPLEMENTED` |
+| `services/api` | `POST/DELETE /api/v1/users/{user_id}/follow` | Bearer | Follow / unfollow (self-follow rejected with 422) | `IMPLEMENTED` |
+| `services/api` | `POST /api/v1/connections/request`, `POST /api/v1/connections/{id}/respond` | Bearer | Connection request & recipient-only accept/decline | `IMPLEMENTED` |
+| `services/api` | `GET /api/v1/explore`, `GET /api/v1/search?q=` | Bearer | Recommended users, connections, startups & search | `IMPLEMENTED` |
+| `services/api` | `GET/POST /api/v1/posts`, `GET/DELETE /api/v1/posts/{id}` | Bearer | Feed (category/tab/search), author-only delete | `IMPLEMENTED` |
+| `services/api` | `POST /api/v1/posts/{id}/reactions`, `GET/POST /api/v1/posts/{id}/comments` | Bearer | Toggle `LIKE`/`BOOKMARK` and post comments | `IMPLEMENTED` |
+| `services/api` | `GET/POST /api/v1/startups`, `GET/POST /api/v1/sprints`, `PATCH /api/v1/sprints/{id}` | Bearer | Startups & Sprint milestones (owner-only updates) | `IMPLEMENTED` |
+| `services/api` | `POST /api/v1/media/upload-url` | Bearer | MIME/size validation & metadata record (S3 presign pending bucket) | `IMPLEMENTED` (stub) |
 | `services/realtime` | `GET /health` | Public | `{ status, service, environment }` | `IMPLEMENTED` |
 
 ## Planned Endpoint Groups (Future Phases — Exact Schemas TBD per Phase)
 
 | Module | Representative Capabilities | Auth | Phase | Status |
 |---|---|---|---|---|
-| `startups` | CRUD, team members, product launches | Bearer / Role | Phase 3 | `PLANNED` |
-| `feed` | Posts, likes, comments, shares, moderation reports | Bearer | Phase 3 | `PLANNED` |
-| `media` | Presigned S3 upload/confirm/download URL | Bearer | Phase 3 | `PLANNED` |
 | `chat` | Conversation list, history pagination, WebSocket connect | Bearer + Membership | Phase 4 | `PLANNED` |
 | `notifications` | Inbox list, mark read, device token registration | Bearer | Phase 4 | `PLANNED` |
 | `ecosystem` | Communities, projects, jobs, mentorship, investors, hubs | Bearer / Role | Phase 5 | `PLANNED` |

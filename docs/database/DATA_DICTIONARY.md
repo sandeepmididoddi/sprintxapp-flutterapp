@@ -17,6 +17,21 @@ Tracks every PostgreSQL table's purpose, columns, types, constraints, sensitivit
 | `user_roles` | `id` (`UUID`) | `user_id` FK→`users.id`, `role_id` FK→`roles.id`, `granted_by`, `UNIQUE(user_id, role_id)` | Security | `IMPLEMENTED` |
 | `audit_logs` | `id` (`UUID`) | `actor_user_id` FK→`users.id` (`SET NULL`), `action`, `target_type`, `target_id`, `metadata_json`, `request_id`, `created_at` | Security | `IMPLEMENTED` |
 
+## Phase 3 Schema (`0002_phase3_social_core`) — `IMPLEMENTED`
+
+| Table | Primary Key | Key Columns & Constraints | Sensitivity | Status |
+|---|---|---|---|---|
+| `startups` | `id` (`UUID`) | `owner_user_id` FK→`users.id`, `name`, `slug` (`UNIQUE`), `category`, `stage` (`IDEATION`/`MVP`/`SEED_FUND`/`READY`) | Public selective | `IMPLEMENTED` |
+| `startup_members` | `id` (`UUID`) | `startup_id`, `user_id`, `role`, `UNIQUE(startup_id, user_id)` | Internal | `IMPLEMENTED` |
+| `media_assets` | `id` (`UUID`) | `owner_user_id`, `purpose`, `mime_type`, `size_bytes`, `object_key` (`UNIQUE`), `status` | Internal | `IMPLEMENTED` |
+| `posts` | `id` (`UUID`) | `author_user_id`, `startup_id`, `title`, `body`, `category`, `location`, `created_at` | Public selective | `IMPLEMENTED` |
+| `post_media` | `id` (`UUID`) | `post_id`, `media_id`, `sort_order`, `UNIQUE(post_id, media_id)` | Internal | `IMPLEMENTED` |
+| `comments` | `id` (`UUID`) | `post_id`, `author_user_id`, `body`, `created_at` | Public selective | `IMPLEMENTED` |
+| `reactions` | `id` (`UUID`) | `post_id`, `user_id`, `kind` (`LIKE`/`BOOKMARK`), `UNIQUE(post_id, user_id, kind)` | Internal | `IMPLEMENTED` |
+| `follows` | `id` (`UUID`) | `follower_user_id`, `target_user_id`, `UNIQUE`, `CHECK(follower != target)` | Internal | `IMPLEMENTED` |
+| `connections` | `id` (`UUID`) | `requester_user_id`, `addressee_user_id`, `status`, `UNIQUE`, `CHECK(requester != addressee)` | Internal | `IMPLEMENTED` |
+| `sprints` | `id` (`UUID`) | `owner_user_id`, `startup_id`, `title`, `stage`, `problem`, `solution`, `prototype`, `market_research`, `pilot_programs`, `funding`, `pitchdeck_locked` | Public selective / locked deck | `IMPLEMENTED` |
+
 ## Planned Key Conventions (Applied When Tables Are Approved)
 
 | Standard Field | Type | Constraint | Sensitivity | Description |

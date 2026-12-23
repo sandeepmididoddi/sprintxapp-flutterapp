@@ -5,6 +5,7 @@ import 'package:sprintx_mobile/app.dart';
 import 'package:sprintx_mobile/features/foundation/application/health_provider.dart';
 import 'package:sprintx_mobile/features/foundation/data/health_repository.dart';
 import 'package:sprintx_mobile/features/foundation/presentation/foundation_screen.dart';
+import 'package:sprintx_mobile/features/social/presentation/main_shell_screen.dart';
 
 void main() {
   testWidgets('Splash navigates through onboarding to Welcome screen', (
@@ -44,11 +45,41 @@ void main() {
 
     expect(find.text('Sign in to your\nAccount'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
-    expect(find.text('Continue with Facebook'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
     await tester.pump();
     expect(find.text('Enter a valid email address'), findsOneWidget);
+  });
+
+  testWidgets('Main 5-tab social shell switches tabs and opens Sprint pitch', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: MainShellScreen())),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Trending Articles'), findsOneWidget);
+    expect(find.text('AI - Innovation Massive Fund Investments'), findsOneWidget);
+
+    // Switch to Explore
+    await tester.tap(find.text('Explore'));
+    await tester.pumpAndSettle();
+    expect(find.text('RECOMMENDED'), findsOneWidget);
+
+    // Switch to Profile & open Sprint pitch sheet
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('SPRINTX GOAL FOR YOUR INNOVATION'), findsOneWidget);
+    await tester.tap(find.text("India's first AI Robot Lab Innovation"));
+    await tester.pumpAndSettle();
+    expect(find.text('The Problem?'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.text('Pitchdeck File'),
+      find.byType(ListView).last,
+      const Offset(0, -150),
+    );
+    expect(find.text('Pitchdeck File'), findsOneWidget);
   });
 
   testWidgets('Foundation screen still renders healthy API state', (

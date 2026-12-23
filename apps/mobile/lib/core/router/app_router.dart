@@ -11,6 +11,7 @@ import '../../features/auth/presentation/sign_in_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/auth/presentation/welcome_screen.dart';
 import '../../features/foundation/presentation/foundation_screen.dart';
+import '../../features/social/presentation/main_shell_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -60,6 +61,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/onboarding/persona',
         name: 'onboarding-persona',
         builder: (context, state) => const PersonaSelectionScreen(),
+      ),
+      GoRoute(
+        path: '/home',
+        name: 'home',
+        builder: (context, state) => const MainShellScreen(),
       ),
       GoRoute(
         path: '/foundation',

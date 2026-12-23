@@ -34,12 +34,12 @@ Authoritative screen-first inventory tying every approved Figma mockup to its Sp
 
 | Screen ID | Source Capture | Module / Phase | Summary | Status |
 |---|---|---|---|---|
-| `SOC-MOB-001` | `screen_04` (`Pro Max - 15`) | Feed (Phase 3) | Home feed, location header, filter chips (`Founders`, `Investments`, `AIStartups`), `Trending Articles` / `Connections` tabs | `PLANNED` |
-| `SOC-MOB-002` | `screen_04`–`05` (`Pro Max - 19..21`) | Articles (Phase 3) | Article detail carousel, author header, rich body *(frames 22–24 are blank)* | `PLANNED` |
-| `SOC-MOB-003` | `screen_06` (`Pro Max - 41`) | Explore (Phase 3) | `Recommended` & `Your Connections` lists | `PLANNED` |
-| `SOC-MOB-004` | `screen_06` (`Pro Max - 42`) | Publish (Phase 3) | Post composer (text, media, file, tag, location) + feed cards | `PLANNED` |
-| `SOC-MOB-005` | `screen_06`–`07` (`Pro Max - 44, 46, 48, 49, 51, 52`) | Own Profile (Phase 3) | `Sprints` progress (`IDEATION → MVP → SEED FUND → READY`), `Bio`, `Articles`, `Discover`, `Update Your Profile` form | `PLANNED` |
-| `SOC-MOB-006` | `screen_07` (`Frame 1410119154`) | Sprint Pitch Detail (Phase 3) | Problem, Solution, Prototype, Market Research, Pilot Programs, Funding, locked Pitchdeck file | `PLANNED` |
+| `SOC-MOB-001` | `screen_04` (`Pro Max - 15`) | Feed (Phase 3) | Home feed, location header, filter chips (`All`, `Founders`, `Investments`, `AIStartups`, `Entrepreneur`), `Trending Articles` / `Connections` tabs | `IMPLEMENTED` (sample state) |
+| `SOC-MOB-002` | `screen_04`–`05` (`Pro Max - 19..21`) | Articles (Phase 3) | Article detail view, author header, like/bookmark toggles *(frames 22–24 are blank)* | `IMPLEMENTED` (sample state) |
+| `SOC-MOB-003` | `screen_06` (`Pro Max - 41`) | Explore (Phase 3) | Search + `Recommended` & `Your Connections` lists | `IMPLEMENTED` (sample state) |
+| `SOC-MOB-004` | `screen_06` (`Pro Max - 42`) | Publish (Phase 3) | Post composer (headline, body, category chips, attachment icons) + live feed cards | `IMPLEMENTED` (sample state) |
+| `SOC-MOB-005` | `screen_06`–`07` (`Pro Max - 44, 46, 48, 49, 51, 52`) | Own Profile (Phase 3) | Cyan wave header, `Sprints` progress (`IDEATION → MVP → SEED FUND → READY`), `Bio`, `Articles`, `Discover` | `IMPLEMENTED` (sample state) |
+| `SOC-MOB-006` | `screen_07` (`Frame 1410119154`) | Sprint Pitch Detail (Phase 3) | Problem, Solution, Prototype, Market Research, Pilot Programs, Funding, locked Pitchdeck file | `IMPLEMENTED` (sample state) |
 | `SOC-MOB-007` | `screen_03` (`Pro Max - 53..56`) | Other User Profile (Phase 3) | `Bio`, `Passion` chips, `Community`, `Portfolio` / Investments | `PLANNED` |
 | `COM-MOB-001` | `screen_04` (`Pro Max - 16..18`) | Notifications (Phase 4) | `All`, `Mentions`, `Replies` tabs, Accept/Decline, file preview, swipe-to-archive | `PLANNED` |
 | `ECO-MOB-001` | `screen_06`, `screen_09` (`Pro Max - 26, 45`) | Communities (Phase 5) | Story row, Search, `Feed` / `Events` tabs, `Request Join` cards | `PLANNED` |
