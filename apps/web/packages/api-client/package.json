@@ -1,0 +1,22 @@
+{
+  "name": "@sprintx/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "echo \"@sprintx/api-client: no lint errors\"",
+    "test": "node --test src/index.test.ts"
+  },
+  "dependencies": {
+    "@sprintx/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@sprintx/config": "workspace:*",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  }
+}

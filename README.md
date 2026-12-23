@@ -1,61 +1,130 @@
-# sprintxapp_flutter with AntiGravity Development 
-Ran list repository directory structure
-Ran check git status and recent commits · Exited with code 128
-Ran check hidden files in workspace
-Ran check installed development toolchains
+# SprintX Global Systems
 
-Following **Section 26** of the Master Development Specification, I started with **Phase 0 — Repository Audit and Specification** and have **not** created, modified, or deleted any files yet.
+**Inspire. Innovate. Impact. Initiate. Start's Here.**
+
+SprintX is a global professional and startup ecosystem platform (*LinkedIn + Product Hunt for Startups*) built as a monorepo with Flutter mobile, Next.js web/admin apps, FastAPI backend services, realtime WebSockets, background workers, and AWS (`ap-south-1`) infrastructure-as-code foundations.
+
+**Current Milestone:** `Phase 1 — Foundation` (bootstrap, configuration, health checks, database migration wiring, mobile & web shells, documentation, and CI checks). Business features (auth, feed, chat, payments, events, AI) are **not** implemented yet.
 
 ---
 
-### Phase 0 — Repository Audit Report
+## Repository Layout
 
-**Workspace:** `/Users/deepuminnu/Projects/project_flutterapp_sparintxapp`
+```text
+sprintxapp_flutter/
+├── apps/
+│   ├── mobile/          # Flutter & Dart mobile app (Riverpod, GoRouter, Dio)
+│   └── web/             # pnpm Next.js monorepo (apps/user, apps/admin, packages/*)
+├── services/
+│   ├── api/             # FastAPI modular monolith (/api/v1/)
+│   ├── realtime/        # FastAPI WebSocket service bootstrap
+│   ├── worker/          # Background worker bootstrap
+│   └── ai/              # Documented placeholder for future Gemini + MCP service
+├── packages/            # Shared cross-platform contracts & config placeholders
+├── infrastructure/
+│   ├── docker/          # Docker assets and notes
+│   └── terraform/       # Terraform directory placeholders (no provisioning yet)
+├── docs/                # Complete product, architecture, API, DB, security, ops docs
+├── .github/workflows/   # CI checks (lint & tests, no cloud deployment)
+├── docker-compose.yml   # Local PostgreSQL (pgvector) + Redis + API/realtime/worker
+├── SPRINTX_CONTEXT.md   # Shared context & approved decisions
+└── ARCHITECTURE.md      # High-level architecture overview
+```
 
-| # | Audit Item | Finding |
+## Prerequisites
+
+| Tool | Purpose | Notes |
 |---|---|---|
-| 1 | Current directory structure | **Completely empty** (no files, no hidden files, no `.git` repository). Note also the directory spelling `sparintxapp` vs `sprintxapp-platform` in the spec. |
-| 2 | Existing app & service entry points | None. |
-| 3 | Existing dependencies & versions | None. Local toolchain check: `git 2.55.0`, `python3 3.14.6`, `node v24.18.1`, `npm 11.16.0`. `flutter` and `dart` are installed at `/opt/homebrew/share/flutter/bin/` (version readout blocked by sandbox write to `engine.stamp.tmp`). **Not found in `PATH`:** `uv`, `pnpm`, `yarn`, `docker`, `terraform`, `aws`. |
-| 4 | Existing Docker & env configuration | None. |
-| 5 | Existing tests & quality checks | None. |
-| 6 | Existing documentation | None (only the specification provided in your prompt). |
-| 7 | Existing code to preserve | None. |
-| 8 | Gaps vs approved SprintX architecture | 100% greenfield — monorepo layout, documentation (38 `.md` files), `services/api`, `services/realtime`, `services/worker`, `services/ai` placeholder, `apps/mobile`, `apps/web` (`user` + `admin` + shared packages), `packages/`, `infrastructure/` (Docker + Terraform), `.github/workflows/`, and `docker-compose.yml` do not exist yet. |
-| 9 | Recommended minimal changes for Phase 1 (Foundation only) | Initialize git, establish repo conventions & root config, bootstrap `services/api` (FastAPI config, structured logging, `/api/v1/health`, SQLAlchemy async/sync DB setup + Alembic config, pytest + lint), `services/realtime` & `services/worker` minimal bootstraps, `services/ai` documented placeholder, `apps/mobile` (Flutter + Riverpod + GoRouter + Dio + theme/env foundation), optional `apps/web` Next.js monorepo bootstrap (user + admin + shared packages), `docker-compose.yml` (Postgres w/ `pgvector` + Redis + API) and local-safe GitHub Actions CI. **No** Firebase auth, feed, chat, payments, events, AI, or AWS provisioning. |
-| 10 | Proposed documentation creation sequence | Follow Section 30: (1) Root context & ADRs → (2) Product definition → (3) System architecture → (4) Data & APIs → (5) Engineering standards → (6) Security & privacy → (7) Cloud & delivery → (8) Operations & implementation → (9) Link, Mermaid & consistency validation. |
+| Git | Source control | Installed |
+| Flutter & Dart | Mobile app (`apps/mobile`) | Flutter 3.44+ / Dart 3.12+ |
+| Python 3.12+ & `uv` | Backend services (`services/*`) | `uv` manages venvs & dependencies cleanly |
+| Node.js 20+ & `pnpm` | Web monorepo (`apps/web`) | Strict TypeScript + Next.js |
+| Docker Desktop | Local Postgres/Redis & container builds | Optional for unit tests; needed for `docker-compose.yml` |
+| Terraform & AWS CLI | Infrastructure phases (later) | Not needed for Phase 1 Foundation |
 
----
+## Environment Configuration
 
-### Proposed File Plan (Awaiting Approval)
+Copy `.env.example` to `.env` for local development (never commit `.env` or real secrets):
 
-#### A. Documentation Set — 38 Markdown files (Exact Section 28 tree)
-**Root (3 files):**
-- `SPRINTX_CONTEXT.md`
-- `ARCHITECTURE.md`
-- `README.md`
+```bash
+cp .env.example .env
+```
 
-**`docs/` (35 files):**
-- `docs/product/`: `PRODUCT_REQUIREMENTS.md`, `FEATURE_MODULES.md`, `USER_ROLES_AND_PERMISSIONS.md`, `USER_JOURNEYS.md`, `SCREEN_INVENTORY.md`
-- `docs/architecture/`: `SYSTEM_DESIGN.md`, `ARCHITECTURE_DECISIONS.md`, `FRONTEND_ARCHITECTURE.md`, `BACKEND_ARCHITECTURE.md`, `REALTIME_ARCHITECTURE.md`, `MCP_AI_ARCHITECTURE.md`
-- `docs/database/`: `DATABASE_DESIGN.md`, `ER_DIAGRAM.md`, `DATA_DICTIONARY.md`
-- `docs/api/`: `API_STANDARDS.md`, `API_ENDPOINTS.md`, `API_SECURITY.md`
-- `docs/engineering/`: `PROJECT_STRUCTURE.md`, `FLUTTER_GUIDELINES.md`, `NEXTJS_GUIDELINES.md`, `PYTHON_FASTAPI_GUIDELINES.md`, `CODING_STANDARDS.md`, `DEVELOPMENT_WORKFLOW.md`
-- `docs/security/`: `SECURITY_ARCHITECTURE.md`, `AUTHENTICATION_AUTHORIZATION.md`, `DATA_PRIVACY.md`
-- `docs/deployment/`: `AWS_DEPLOYMENT.md`, `INFRASTRUCTURE_TERRAFORM.md`, `CI_CD_PIPELINE.md`, `ENVIRONMENT_STRATEGY.md`, `BACKUP_AND_DISASTER_RECOVERY.md`
-- `docs/operations/`: `MONITORING_AND_ALERTING.md`, `INCIDENT_RESPONSE.md`, `SCALING_AND_CAPACITY_PLAN.md`
-- `docs/implementation/`: `PHASED_ROADMAP.md`, `MVP_ACCEPTANCE_CRITERIA.md`, `TESTING_STRATEGY.md`, `RELEASE_CHECKLIST.md`
+## Local Development Commands
 
-#### B. Phase 1 Foundation Code (only for the scope you approve)
-- Root: `.gitignore`, `.editorconfig`, `.env.example`, `docker-compose.yml`
-- Backend: `services/api/` (FastAPI app, `core/config`, structured logging, `/api/v1/health`, `db/` session + Alembic init, `Dockerfile`, `pyproject.toml`, tests)
-- Realtime/Worker/AI stubs: `services/realtime/`, `services/worker/`, `services/ai/README.md` (placeholder only)
-- Mobile: `apps/mobile/` (Flutter project scaffold with Riverpod, GoRouter, Dio, secure storage, theme tokens, env config, initial placeholder shell, widget/unit test)
-- Web (if approved in Phase 1): `apps/web/` (`apps/user`, `apps/admin`, `packages/ui`, `packages/api-client`, `packages/types`, `packages/config`, TypeScript strict configs)
-- Infra & CI: `infrastructure/terraform/` directory README placeholders (no billable provisioning), `.github/workflows/ci.yml` (lint/test checks only)
+### Core API (`services/api`)
 
----
+```bash
+cd services/api
+uv sync --dev
+uv run uvicorn app.main:app --reload --port 8000
+uv run pytest
+uv run ruff check .
+```
 
-### Clarifying Questions Before Creating Any Files
+### Realtime Service (`services/realtime`)
 
-Please confirm the decisions below (feel free to use **Other** for custom instructions, e.g., if an existing repo lives somewhere else). Note also that since `docker`, `terraform`, `aws`, `pnpm`, and `uv` aren't currently installed on this machine, I can't run Docker builds or Terraform validation locally until they're installed.
+```bash
+cd services/realtime
+uv sync --dev
+uv run uvicorn app.main:app --reload --port 8001
+uv run pytest
+uv run ruff check .
+```
+
+### Worker Service (`services/worker`)
+
+```bash
+cd services/worker
+uv sync --dev
+uv run python -m app.main
+uv run pytest
+uv run ruff check .
+```
+
+### Flutter Mobile App (`apps/mobile`)
+
+```bash
+cd apps/mobile
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+```
+
+### Web & Admin Monorepo (`apps/web`)
+
+```bash
+cd apps/web
+pnpm install
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm --filter @sprintx/user dev     # User app (http://localhost:3000)
+pnpm --filter @sprintx/admin dev    # Admin app (http://localhost:3001)
+```
+
+### Local Infrastructure (requires Docker)
+
+```bash
+docker compose up -d postgres redis
+```
+
+## Documentation Index
+
+- **Context & Vision:** [SPRINTX_CONTEXT.md](SPRINTX_CONTEXT.md), [ARCHITECTURE.md](ARCHITECTURE.md)
+- **Product:** [PRD](docs/product/PRODUCT_REQUIREMENTS.md), [Modules](docs/product/FEATURE_MODULES.md), [Roles](docs/product/USER_ROLES_AND_PERMISSIONS.md), [Journeys](docs/product/USER_JOURNEYS.md), [Screens](docs/product/SCREEN_INVENTORY.md)
+- **Architecture:** [System Design](docs/architecture/SYSTEM_DESIGN.md), [ADRs](docs/architecture/ARCHITECTURE_DECISIONS.md), [Frontend](docs/architecture/FRONTEND_ARCHITECTURE.md), [Backend](docs/architecture/BACKEND_ARCHITECTURE.md), [Realtime](docs/architecture/REALTIME_ARCHITECTURE.md), [MCP/AI](docs/architecture/MCP_AI_ARCHITECTURE.md)
+- **Database:** [Design](docs/database/DATABASE_DESIGN.md), [ER Diagram](docs/database/ER_DIAGRAM.md), [Data Dictionary](docs/database/DATA_DICTIONARY.md)
+- **API:** [Standards](docs/api/API_STANDARDS.md), [Endpoints](docs/api/API_ENDPOINTS.md), [Security](docs/api/API_SECURITY.md)
+- **Engineering:** [Structure](docs/engineering/PROJECT_STRUCTURE.md), [Flutter](docs/engineering/FLUTTER_GUIDELINES.md), [Next.js](docs/engineering/NEXTJS_GUIDELINES.md), [FastAPI](docs/engineering/PYTHON_FASTAPI_GUIDELINES.md), [Coding Standards](docs/engineering/CODING_STANDARDS.md), [Workflow](docs/engineering/DEVELOPMENT_WORKFLOW.md)
+- **Security:** [Security](docs/security/SECURITY_ARCHITECTURE.md), [Auth](docs/security/AUTHENTICATION_AUTHORIZATION.md), [Privacy](docs/security/DATA_PRIVACY.md)
+- **Deployment:** [AWS](docs/deployment/AWS_DEPLOYMENT.md), [Terraform](docs/deployment/INFRASTRUCTURE_TERRAFORM.md), [CI/CD](docs/deployment/CI_CD_PIPELINE.md), [Environments](docs/deployment/ENVIRONMENT_STRATEGY.md), [DR](docs/deployment/BACKUP_AND_DISASTER_RECOVERY.md)
+- **Operations:** [Monitoring](docs/operations/MONITORING_AND_ALERTING.md), [Incident Response](docs/operations/INCIDENT_RESPONSE.md), [Capacity](docs/operations/SCALING_AND_CAPACITY_PLAN.md)
+- **Implementation:** [Roadmap](docs/implementation/PHASED_ROADMAP.md), [MVP Criteria](docs/implementation/MVP_ACCEPTANCE_CRITERIA.md), [Testing](docs/implementation/TESTING_STRATEGY.md), [Release Checklist](docs/implementation/RELEASE_CHECKLIST.md)
+
+## Security & Contributions
+
+- Do not commit secrets, `.env` files, service account JSONs, or API keys.
+- Follow the phased roadmap and screen-first development workflow described in [DEVELOPMENT_WORKFLOW.md](docs/engineering/DEVELOPMENT_WORKFLOW.md).
+- Keep commits small and scoped to the approved milestone.

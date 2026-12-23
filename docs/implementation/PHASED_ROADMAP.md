@@ -1,0 +1,45 @@
+# Phased Development Roadmap
+
+**Status:** `APPROVED` roadmap | Active milestone: **Phase 1 — Foundation**
+
+## Purpose and Scope
+
+Defines SprintX's gated delivery phases, dependencies, deliverables, and approval gates. Phases must not be silently combined or skipped.
+
+## Overall Development Phases
+
+```mermaid
+flowchart LR
+    P0["Phase 0: Audit & Spec"] --> P1["Phase 1: Foundation"]
+    P1 --> P2["Phase 2: Auth & Onboarding"]
+    P2 --> P3["Phase 3: Core Social Platform"]
+    P3 --> P4["Phase 4: Realtime & Notifications"]
+    P4 --> P5["Phase 5: Ecosystem Modules"]
+    P5 --> P6["Phase 6: Events, Payments & QR"]
+    P6 --> P7["Phase 7: AI & MCP (Gemini)"]
+    P7 --> P8["Phase 8: Production Readiness"]
+```
+
+## Phase Breakdown
+
+| Phase | Deliverables | Approval Gate Before Starting Next Phase | Status |
+|---|---|---|---|
+| **Phase 0** — Audit & Spec | Repo audit, documentation set (38/41 docs), toolchain setup | Explicit approval to start Phase 1 | `IMPLEMENTED` |
+| **Phase 1** — Foundation | Monorepo layout, `services/api`, `services/realtime`, `services/worker`, `services/ai` placeholder, `apps/mobile`, `apps/web` (`user` + `admin` + shared pkgs), Docker Compose, Terraform stubs, local-safe CI | Phase 1 tests/checks green + approval for Phase 2 screens & Firebase config | `IMPLEMENTED` |
+| **Phase 2** — Auth & Onboarding | Firebase sign-in, backend token verification, internal user UUID mapping, RBAC foundation, onboarding screens | Approved auth screens + Firebase project configured + auth security tests green | `PLANNED` |
+| **Phase 3** — Core Social | Profiles, startups, feed, S3 media, likes/comments/shares, follows, connections, FTS/`pg_trgm` search | Approved screens + migration review + media upload security verified | `PLANNED` |
+| **Phase 4** — Communication | WebSocket chat, presence, reconnects, outbox notifications (in-app, FCM, SES) | Durable persistence & offline catch-up verified | `PLANNED` |
+| **Phase 5** — Ecosystem | Communities, innovation showcases, learning, jobs, mentorship, investors, hubs | Approved module scope & screen inventory | `PLANNED` |
+| **Phase 6** — Events & Payments | Events, MapLibre discovery, bookings, Razorpay orders/webhooks, QR issuance & atomic check-in, refunds | Webhook idempotency, atomic check-in & refund tests verified | `PLANNED` |
+| **Phase 7** — AI & MCP | Gemini integration under `services/ai/`, scoped MCP tools, privacy/rate controls | Data minimization & non-critical-path isolation verified | `PLANNED` |
+| **Phase 8** — Production Readiness | Security audit, load tests, monitoring/alerts, DR drill, Terraform prod review, CI/CD gates | All items in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) signed off | `PLANNED` |
+
+## Open Questions
+
+- Which exact subset of Phases 2–6 constitutes the first public MVP release.
+
+## Related Documents
+
+- [MVP Acceptance Criteria](MVP_ACCEPTANCE_CRITERIA.md)
+- [Testing Strategy](TESTING_STRATEGY.md)
+- [Release Checklist](RELEASE_CHECKLIST.md)

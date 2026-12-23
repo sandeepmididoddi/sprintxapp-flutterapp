@@ -1,0 +1,73 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: sprintx-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sprintx}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sprintx_local_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-sprintx_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - sprintx_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sprintx} -d ${POSTGRES_DB:-sprintx_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: sprintx-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ./services/api
+      dockerfile: Dockerfile
+    container_name: sprintx-api
+    environment:
+      ENVIRONMENT: local
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-sprintx}:${POSTGRES_PASSWORD:-sprintx_local_dev_only}@postgres:5432/${POSTGRES_DB:-sprintx_db}
+      DATABASE_SYNC_URL: postgresql+psycopg://${POSTGRES_USER:-sprintx}:${POSTGRES_PASSWORD:-sprintx_local_dev_only}@postgres:5432/${POSTGRES_DB:-sprintx_db}
+      DB_CHECK_ON_READY: "true"
+      CORS_ORIGINS: http://localhost:3000,http://localhost:3001
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  realtime:
+    build:
+      context: ./services/realtime
+      dockerfile: Dockerfile
+    container_name: sprintx-realtime
+    environment:
+      ENVIRONMENT: local
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8001:8001"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ./services/worker
+      dockerfile: Dockerfile
+    container_name: sprintx-worker
+    environment:
+      ENVIRONMENT: local
+      AWS_REGION: ap-south-1
+
+volumes:
+  sprintx_pgdata:
