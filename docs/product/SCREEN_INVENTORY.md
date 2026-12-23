@@ -1,38 +1,70 @@
-# Screen Inventory (Screen-First Workflow)
+# Screen Inventory (Figma Mockup Mapping)
 
-**Status:** `PROPOSED` template — no product UI screenshots have been approved or provided yet.
+**Status:** Mapped from uploaded `sprintxapp_figma_screenshorts.zip` (14 PNG captures) on `2026-12-24`.
 
 ## Purpose and Scope
 
-Tracks every Flutter and Next.js screen before implementation. Under SprintX's **screen-first** rule (Section 7), engineers must **not** invent UI details unsupported by approved screenshots or written requirements.
+Authoritative screen-first inventory tying every approved Figma mockup to its SprintX platform, route, phase, components, API dependencies, states, and implementation status.
 
-## Required Fields per Screen
+## Design System Tokens Extracted from Figma
 
-1. Screen ID, Name, Platform (`mobile` / `web-user` / `web-admin`), Route
-2. Purpose, Intended User, Entry Point, Back-Navigation
-3. Required Role / Permissions
-4. Visible Components & User Interactions
-5. States: `loading`, `empty`, `error`, `offline`, `success`, `permission-denied`
-6. API & Data Dependencies, Validation Rules
-7. Accessibility & Responsive Behavior
-8. Screen-Level Acceptance Criteria & Implementation Status
+- **Primary Brand Blue:** `#1B4FE0` (auth headers, primary CTAs, active nav pill, links)
+- **Accent Violet:** `#8B1FF5` (SprintX circular swoosh logo, lavender wash `#EAE6FF`)
+- **Accent Green:** `#22C96B` (Welcome Sign In CTA, Request Join CTA, verified check, confirmation, READY stage)
+- **Onboarding Gradient:** `#2557F6` → `#6EE7B7` (blue-to-mint bottom sheets)
+- **Profile Header Gradient:** `#6AF3FF` → `#FFFFFF` (own profile wave) / `#1B4FE0` (other profile)
+- **Bottom Nav Bar:** Dark navy `#0B0F1A` with 5 tabs: `Home`, `Explore`, `Publish`, `Community` (red badge), `Profile`
 
-## Current Inventory
+## Phase 2 — Auth & Onboarding Screens (From `screen_01.png` & `screen_02.png`)
 
-| Screen ID | Name | Platform | Route | Role | Entry Point | Components / Actions | API Dependencies | States | Acceptance Criteria | Status |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `FND-MOB-001` | Foundation Shell | `mobile` | `/` | `visitor` | App launch | Brand title, environment badge, API health status trigger/indicator | `GET /api/v1/health` (optional check) | loading, ok, error | Boots cleanly, uses design tokens, passes widget test | `IMPLEMENTED` |
-| `FND-WEB-001` | User Web Foundation Shell | `web-user` | `/` | `visitor` | Browser root | Brand title, phase notice, API status link | `GET /api/v1/health` (optional) | loading, ok, error | Builds strictly in TS, accessible landmarks | `IMPLEMENTED` |
-| `FND-ADM-001` | Admin Web Foundation Shell | `web-admin` | `/` | `visitor` (placeholder only) | Admin browser root | Admin workspace placeholder notice | None (auth in Phase 2) | static | Builds strictly in TS, clearly separated from user app | `IMPLEMENTED` |
-| `TBD` | Product screens (Auth, Feed, Profile, Startups, Chat, Events, Payments, Admin) | `mobile` / `web` | TBD | TBD | TBD | Awaiting approved screenshots/designs | TBD | TBD | TBD | `PLANNED` |
+| Screen ID | Figma Frame / Name | Platform | Route | Role | Key Components & Actions | API Dependencies | States | Status |
+|---|---|---|---|---|---|---|---|---|
+| `AUTH-MOB-001` | Splash (`430x932`) | `mobile` | `/` | `visitor` | Centered SprintX logo, `"Where Startups Take Flight! Worldwide"`, next arrow `->` | None | static | `IMPLEMENTED` |
+| `AUTH-MOB-002`..`006` | Onboarding Carousel (5 slides) | `mobile` | `/onboarding` | `visitor` | Phone illustration cards, blue→mint bottom sheet, `Skip >>`, `Next >` | None | slide index 0–4 | `IMPLEMENTED` |
+| `AUTH-MOB-007` | Welcome To SprintX | `mobile` | `/welcome` | `visitor` | Deep blue curved header, SprintX logo, `Register` (blue), `Sign In` (green) | None | static | `IMPLEMENTED` |
+| `AUTH-MOB-008` | Sign in to your Account (`Pro Max - 8`) | `mobile` | `/auth/sign-in` | `visitor` | Email, Password, Remember me, Forgot Password?, Sign In, Google/Facebook buttons, Sign Up link | `POST /api/v1/auth/session` *(Firebase ID token pending config)* | idle, loading, validation error, auth error | `IMPLEMENTED` (UI shell; Firebase SDK pending creds) |
+| `AUTH-MOB-009` | Create Your Account (`Pro Max - 9`) | `mobile` | `/auth/register` | `visitor` | First Name, Last Name, Username, Email, Date of Birth (wheel picker from `screen_12`), Phone Number + country code, Password + visibility toggle, Register | `POST /api/v1/auth/session`, `POST /api/v1/onboarding/complete` | idle, loading, validation error, conflict | `IMPLEMENTED` (UI shell; Firebase SDK pending creds) |
+| `AUTH-MOB-010` | Forgot Password (`Pro Max - 10`) | `mobile` | `/auth/forgot-password` | `visitor` | Email input, Continue button | Firebase password reset (Phase 2 wiring) | idle, validation error, sent | `IMPLEMENTED` (UI shell) |
+| `AUTH-MOB-011` | Email Verification (`Pro Max - 11`) | `mobile` | `/auth/verify-email` | `visitor` | Masked email text, 4-digit OTP input, Resend link, Continue | Custom OTP flow TBD (see Open Questions) | idle, invalid code, resent | `IMPLEMENTED` (UI shell) |
+| `AUTH-MOB-012` | Reset Password (`Pro Max - 12`) | `mobile` | `/auth/reset-password` | `visitor` | New Password, Confirm Password, visibility toggles, Done | Firebase reset confirm (pending) | idle, mismatch error | `IMPLEMENTED` (UI shell) |
+| `AUTH-MOB-013` | Password Changed (`Pro Max - 13`) | `mobile` | modal on `/auth/reset-password` | `visitor` | Check badge, `"Password Changed Successfully, now you can login"`, Done → `/auth/sign-in` | None | success | `IMPLEMENTED` |
+| `AUTH-MOB-014` | Persona & Role Picker (`screen_03` / `screen_07`) | `mobile` | `/onboarding/persona` | `member` | Selectable chips: `Founder`, `Investor`, `Venture Capitalist (VC)`, `Angel Investor`, `Accelerator/Incubator`, `Corporate Innovator`, `Student/Researcher`, `Entrepreneur` | `POST /api/v1/onboarding/complete` | idle, saving, error | `IMPLEMENTED` (UI shell) |
 
-## Open Questions
+## Phase 3–6 — Future Screens Captured in Figma (`PLANNED`)
 
-- Share approved Figma links or screenshots to populate Phase 2 (Auth & Onboarding) screen records before UI coding begins.
-- Confirm shared navigation shell conventions (bottom tabs on mobile, top/side nav on web).
+| Screen ID | Source Capture | Module / Phase | Summary | Status |
+|---|---|---|---|---|
+| `SOC-MOB-001` | `screen_04` (`Pro Max - 15`) | Feed (Phase 3) | Home feed, location header, filter chips (`Founders`, `Investments`, `AIStartups`), `Trending Articles` / `Connections` tabs | `PLANNED` |
+| `SOC-MOB-002` | `screen_04`–`05` (`Pro Max - 19..21`) | Articles (Phase 3) | Article detail carousel, author header, rich body *(frames 22–24 are blank)* | `PLANNED` |
+| `SOC-MOB-003` | `screen_06` (`Pro Max - 41`) | Explore (Phase 3) | `Recommended` & `Your Connections` lists | `PLANNED` |
+| `SOC-MOB-004` | `screen_06` (`Pro Max - 42`) | Publish (Phase 3) | Post composer (text, media, file, tag, location) + feed cards | `PLANNED` |
+| `SOC-MOB-005` | `screen_06`–`07` (`Pro Max - 44, 46, 48, 49, 51, 52`) | Own Profile (Phase 3) | `Sprints` progress (`IDEATION → MVP → SEED FUND → READY`), `Bio`, `Articles`, `Discover`, `Update Your Profile` form | `PLANNED` |
+| `SOC-MOB-006` | `screen_07` (`Frame 1410119154`) | Sprint Pitch Detail (Phase 3) | Problem, Solution, Prototype, Market Research, Pilot Programs, Funding, locked Pitchdeck file | `PLANNED` |
+| `SOC-MOB-007` | `screen_03` (`Pro Max - 53..56`) | Other User Profile (Phase 3) | `Bio`, `Passion` chips, `Community`, `Portfolio` / Investments | `PLANNED` |
+| `COM-MOB-001` | `screen_04` (`Pro Max - 16..18`) | Notifications (Phase 4) | `All`, `Mentions`, `Replies` tabs, Accept/Decline, file preview, swipe-to-archive | `PLANNED` |
+| `ECO-MOB-001` | `screen_06`, `screen_09` (`Pro Max - 26, 45`) | Communities (Phase 5) | Story row, Search, `Feed` / `Events` tabs, `Request Join` cards | `PLANNED` |
+| `EVT-MOB-001` | `screen_09` (`Pro Max - 27, 30, 32, 33`) | Events & Map (Phase 6) | Upcoming events, invite promo, MapLibre discovery view, Event Details, Share sheet | `PLANNED` |
+| `PAY-MOB-001` | `screen_10` (`Pro Max - 34..38`) | Checkout (Phase 6) | Payment method & processing states → booking confirmed *(must use Razorpay SDK checkout; never collect raw card numbers/CVV in app)* | `PLANNED` |
+| `TKT-MOB-001` | `screen_11` (`Pro Max - 39`) | QR Ticket (Phase 6) | `My Events & Bookings`, opaque QR code, event metadata, upcoming events | `PLANNED` |
+
+## Foundation Shells (Phase 1)
+
+| Screen ID | Platform | Route | Status |
+|---|---|---|---|
+| `FND-MOB-001` | `mobile` | `/foundation` (kept accessible for diagnostics) | `IMPLEMENTED` |
+| `FND-WEB-001` | `web-user` | `/` | `IMPLEMENTED` |
+| `FND-ADM-001` | `web-admin` | `/` | `IMPLEMENTED` |
+
+## Open Questions Flagged from Figma Review
+
+1. **Duplicate Onboarding Text:** Slides 2 and 3 in `screen_01.png` both say `"Set Up, Connect, And Kickstart Your Startup Journey!"` — confirm intended copy for slide 3.
+2. **Social Providers:** Sign-in mockup shows **Google** and **Facebook** (not Apple/Phone). Confirm whether Apple Sign-In (required on iOS when offering social login in App Store review) and Phone OTP should be included.
+3. **Password Reset OTP:** `screen_02.png` shows a 4-digit email verification OTP. Firebase Email/Password uses magic links by default — confirm if you want Firebase links or a custom backend+SES OTP flow.
+4. **Placeholder Copy in Later Mockups:** `screen_09` contains template labels (`"Find Anything or restaurant..."`, `"International Band Music Concert"`) and `screen_05` frames 22–24 are blank — confirm before Phase 3/6.
+5. **Payment Security:** `screen_10` shows raw credit card/CVV inputs and PayPal. Per our approved Razorpay decision, checkout **must** delegate card/UPI capture to Razorpay's SDK checkout rather than collecting raw card data in SprintX forms.
 
 ## Related Documents
 
 - [Frontend Architecture](../architecture/FRONTEND_ARCHITECTURE.md)
+- [Authentication & Authorization](../security/AUTHENTICATION_AUTHORIZATION.md)
 - [User Journeys](USER_JOURNEYS.md)
-- [Development Workflow](../engineering/DEVELOPMENT_WORKFLOW.md)

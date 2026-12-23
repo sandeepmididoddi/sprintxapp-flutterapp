@@ -6,20 +6,24 @@
 
 Tracks SprintX REST API endpoints and WebSocket endpoints by module, authentication requirement, and implementation status.
 
-## Implemented Endpoints (Phase 1 — Foundation)
+## Implemented Endpoints (Phase 1 & Phase 2)
 
 | Service | Method & Path | Auth | Response Summary | Status |
 |---|---|---|---|---|
 | `services/api` | `GET /api/v1/health` | Public | `{ status, service, environment, version }` | `IMPLEMENTED` |
-| `services/api` | `GET /api/v1/health/ready` | Public | Readiness check payload (DB check hook optional when configured) | `IMPLEMENTED` |
+| `services/api` | `GET /api/v1/health/ready` | Public | Readiness check payload (optional DB check) | `IMPLEMENTED` |
+| `services/api` | `POST /api/v1/auth/session` | Bearer (Firebase ID token) | Verifies token via Firebase Admin SDK (`sprintx-dev`), maps/creates internal SprintX UUID + `member` role | `IMPLEMENTED` |
+| `services/api` | `GET /api/v1/me` | Bearer | Current SprintX user, email, roles, profile | `IMPLEMENTED` |
+| `services/api` | `POST /api/v1/onboarding/complete` | Bearer | Saves onboarding & Figma persona fields, sets `onboarding_completed` | `IMPLEMENTED` |
+| `services/api` | `PATCH /api/v1/me/profile` | Bearer | Updates profile fields (bio, headline, education, experience, etc.) | `IMPLEMENTED` |
+| `services/api` | `DELETE /api/v1/me` | Bearer | Soft-deletes current account (`status=DELETED`, audit logged) | `IMPLEMENTED` |
+| `services/api` | `GET /api/v1/admin/users` | Bearer (`admin` / `moderator`) | Paginated user summaries demonstrating server-side RBAC | `IMPLEMENTED` |
 | `services/realtime` | `GET /health` | Public | `{ status, service, environment }` | `IMPLEMENTED` |
 
 ## Planned Endpoint Groups (Future Phases — Exact Schemas TBD per Phase)
 
 | Module | Representative Capabilities | Auth | Phase | Status |
 |---|---|---|---|---|
-| `auth` | Token exchange/bootstrap, logout, account deletion | Firebase ID Token | Phase 2 | `PLANNED` |
-| `users` | Current profile, onboarding, public profile lookup | Bearer (public read selective) | Phase 2–3 | `PLANNED` |
 | `startups` | CRUD, team members, product launches | Bearer / Role | Phase 3 | `PLANNED` |
 | `feed` | Posts, likes, comments, shares, moderation reports | Bearer | Phase 3 | `PLANNED` |
 | `media` | Presigned S3 upload/confirm/download URL | Bearer | Phase 3 | `PLANNED` |

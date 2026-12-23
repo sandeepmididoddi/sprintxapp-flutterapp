@@ -6,11 +6,16 @@
 
 Tracks every PostgreSQL table's purpose, columns, types, constraints, sensitivity, ownership, and retention policy as tables are approved and migrated.
 
-## Foundation Status
+## Phase 2 Schema (`0001_phase2_auth_onboarding`) — `IMPLEMENTED`
 
-| Table | Phase | Status | Notes |
-|---|---|---|---|
-| `alembic_version` | Phase 1 | `PLANNED` (on first migration) | Standard Alembic schema revision tracker |
+| Table | Primary Key | Key Columns & Constraints | Sensitivity | Status |
+|---|---|---|---|---|
+| `users` | `id` (`UUID`) | `status` (`ACTIVE`/`SUSPENDED`/`DELETED`), `onboarding_completed`, `created_at`, `updated_at`, `deleted_at` | Internal | `IMPLEMENTED` |
+| `user_auth_identities` | `id` (`UUID`) | `user_id` FK→`users.id` (CASCADE), `provider`, `provider_uid`, `email`, `email_verified`, `UNIQUE(provider, provider_uid)` | PII / Security | `IMPLEMENTED` |
+| `user_profiles` | `user_id` (`UUID` FK→`users.id`) | `first_name`, `last_name`, `display_name`, `username` (`UNIQUE`), `date_of_birth`, `phone_number`, `gender`, `education`, `experience`, `headline`, `bio`, `location`, `primary_persona`, `interests` (`JSON`) | PII / Public selective | `IMPLEMENTED` |
+| `roles` | `id` (`UUID`) | `name` (`UNIQUE`), `description` | Internal | `IMPLEMENTED` |
+| `user_roles` | `id` (`UUID`) | `user_id` FK→`users.id`, `role_id` FK→`roles.id`, `granted_by`, `UNIQUE(user_id, role_id)` | Security | `IMPLEMENTED` |
+| `audit_logs` | `id` (`UUID`) | `actor_user_id` FK→`users.id` (`SET NULL`), `action`, `target_type`, `target_id`, `metadata_json`, `request_id`, `created_at` | Security | `IMPLEMENTED` |
 
 ## Planned Key Conventions (Applied When Tables Are Approved)
 

@@ -26,7 +26,7 @@ flowchart LR
 |---|---|---|---|
 | **Phase 0** — Audit & Spec | Repo audit, documentation set (38/41 docs), toolchain setup | Explicit approval to start Phase 1 | `IMPLEMENTED` |
 | **Phase 1** — Foundation | Monorepo layout, `services/api`, `services/realtime`, `services/worker`, `services/ai` placeholder, `apps/mobile`, `apps/web` (`user` + `admin` + shared pkgs), Docker Compose, Terraform stubs, local-safe CI | Phase 1 tests/checks green + approval for Phase 2 screens & Firebase config | `IMPLEMENTED` |
-| **Phase 2** — Auth & Onboarding | Firebase sign-in, backend token verification, internal user UUID mapping, RBAC foundation, onboarding screens | Approved auth screens + Firebase project configured + auth security tests green | `PLANNED` |
+| **Phase 2** — Auth & Onboarding | Firebase Admin SDK wired (`sprintx-dev`), `0001_phase2_auth_onboarding` migration, internal UUID mapping, RBAC guard, onboarding/profile/account-deletion APIs, live Firebase Auth + Google Sign-In wired into Flutter Auth & Onboarding screens | Web `FIREBASE_WEB_APP_ID` (for Web auth), Android debug SHA-1 (for Android Google Sign-In), Postgres migration dry-run | `IMPLEMENTED` |
 | **Phase 3** — Core Social | Profiles, startups, feed, S3 media, likes/comments/shares, follows, connections, FTS/`pg_trgm` search | Approved screens + migration review + media upload security verified | `PLANNED` |
 | **Phase 4** — Communication | WebSocket chat, presence, reconnects, outbox notifications (in-app, FCM, SES) | Durable persistence & offline catch-up verified | `PLANNED` |
 | **Phase 5** — Ecosystem | Communities, innovation showcases, learning, jobs, mentorship, investors, hubs | Approved module scope & screen inventory | `PLANNED` |

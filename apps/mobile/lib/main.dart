@@ -2,12 +2,17 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'core/config/firebase_bootstrap.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final firebaseReady = await FirebaseBootstrap.initialize();
   runApp(
-    const ProviderScope(
-      child: SprintXApp(),
+    ProviderScope(
+      overrides: [
+        firebaseReadyProvider.overrideWithValue(firebaseReady),
+      ],
+      child: const SprintXApp(),
     ),
   );
 }

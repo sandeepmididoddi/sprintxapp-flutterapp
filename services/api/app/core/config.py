@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     )
     db_check_on_ready: bool = False
 
+    firebase_project_id: str = ""
+    firebase_credentials_path: str = ""
+    firebase_check_revoked: bool = False
+
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:3001"]
 
     @field_validator("cors_origins", mode="before")
