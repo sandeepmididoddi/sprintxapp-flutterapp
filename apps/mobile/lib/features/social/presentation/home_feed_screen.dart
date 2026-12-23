@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../comm/application/comm_providers.dart';
+import '../../comm/presentation/chat_screen.dart';
+import '../../comm/presentation/notifications_screen.dart';
 import '../application/social_providers.dart';
 import '../domain/social_models.dart';
 import 'article_detail_screen.dart';
@@ -53,19 +56,29 @@ class HomeFeedScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
-                      IconButton(
-                        tooltip: 'Notifications (Phase 4)',
-                        onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Realtime notifications arrive in Phase 4.'),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Messages',
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(builder: (_) => const ChatScreen()),
                             ),
-                          );
-                        },
-                        icon: const Badge(
-                          label: Text('2'),
-                          child: Icon(Icons.notifications_outlined),
-                        ),
+                            icon: const Icon(Icons.chat_bubble_outline),
+                          ),
+                          IconButton(
+                            tooltip: 'Notifications',
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const NotificationsScreen(),
+                              ),
+                            ),
+                            icon: Badge(
+                              label: Text('${ref.watch(commProvider).unreadCountFor(null)}'),
+                              child: const Icon(Icons.notifications_outlined),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

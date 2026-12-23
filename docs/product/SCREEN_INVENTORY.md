@@ -41,7 +41,8 @@ Authoritative screen-first inventory tying every approved Figma mockup to its Sp
 | `SOC-MOB-005` | `screen_06`–`07` (`Pro Max - 44, 46, 48, 49, 51, 52`) | Own Profile (Phase 3) | Cyan wave header, `Sprints` progress (`IDEATION → MVP → SEED FUND → READY`), `Bio`, `Articles`, `Discover` | `IMPLEMENTED` (sample state) |
 | `SOC-MOB-006` | `screen_07` (`Frame 1410119154`) | Sprint Pitch Detail (Phase 3) | Problem, Solution, Prototype, Market Research, Pilot Programs, Funding, locked Pitchdeck file | `IMPLEMENTED` (sample state) |
 | `SOC-MOB-007` | `screen_03` (`Pro Max - 53..56`) | Other User Profile (Phase 3) | `Bio`, `Passion` chips, `Community`, `Portfolio` / Investments | `PLANNED` |
-| `COM-MOB-001` | `screen_04` (`Pro Max - 16..18`) | Notifications (Phase 4) | `All`, `Mentions`, `Replies` tabs, Accept/Decline, file preview, swipe-to-archive | `PLANNED` |
+| `COM-MOB-001` | `screen_04` (`Pro Max - 16..18`) | Notifications (Phase 4) | `All`, `Mentions`, `Replies` tabs, Accept/Decline, file chip, swipe-to-archive | `IMPLEMENTED` (sample state) |
+| `COM-MOB-002` | Direct Chat (Phase 4) | Messages (Phase 4) | Durable conversation list, composer, delivery checkmarks | `IMPLEMENTED` (sample state) |
 | `ECO-MOB-001` | `screen_06`, `screen_09` (`Pro Max - 26, 45`) | Communities (Phase 5) | Story row, Search, `Feed` / `Events` tabs, `Request Join` cards | `PLANNED` |
 | `EVT-MOB-001` | `screen_09` (`Pro Max - 27, 30, 32, 33`) | Events & Map (Phase 6) | Upcoming events, invite promo, MapLibre discovery view, Event Details, Share sheet | `PLANNED` |
 | `PAY-MOB-001` | `screen_10` (`Pro Max - 34..38`) | Checkout (Phase 6) | Payment method & processing states → booking confirmed *(must use Razorpay SDK checkout; never collect raw card numbers/CVV in app)* | `PLANNED` |

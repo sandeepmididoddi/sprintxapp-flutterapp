@@ -18,8 +18,14 @@ def test_liveness_returns_ok_and_request_id() -> None:
 
 
 def test_readiness_skips_db_when_disabled() -> None:
-    client = TestClient(app)
-    response = client.get("/api/v1/health/ready")
+    from app.core.config import Settings, get_settings
+
+    app.dependency_overrides[get_settings] = lambda: Settings(db_check_on_ready=False)
+    try:
+        client = TestClient(app)
+        response = client.get("/api/v1/health/ready")
+    finally:
+        app.dependency_overrides.pop(get_settings, None)
 
     assert response.status_code == 200
     body = response.json()

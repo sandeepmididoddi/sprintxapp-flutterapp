@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sprintx_mobile/app.dart';
+import 'package:sprintx_mobile/features/comm/presentation/chat_screen.dart';
+import 'package:sprintx_mobile/features/comm/presentation/notifications_screen.dart';
 import 'package:sprintx_mobile/features/foundation/application/health_provider.dart';
 import 'package:sprintx_mobile/features/foundation/data/health_repository.dart';
 import 'package:sprintx_mobile/features/foundation/presentation/foundation_screen.dart';
@@ -80,6 +82,29 @@ void main() {
       const Offset(0, -150),
     );
     expect(find.text('Pitchdeck File'), findsOneWidget);
+  });
+
+  testWidgets('Notifications tabs & Accept action and Chat send work', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: NotificationsScreen())),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Accept'), findsOneWidget);
+    await tester.tap(find.text('Accept'));
+    await tester.pumpAndSettle();
+    expect(find.text('Marked Accepted'), findsOneWidget);
+
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: ChatScreen())),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'See you at T-Hub!');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('See you at T-Hub!'), findsOneWidget);
   });
 
   testWidgets('Foundation screen still renders healthy API state', (

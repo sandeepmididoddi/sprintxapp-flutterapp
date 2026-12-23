@@ -32,6 +32,18 @@ Tracks every PostgreSQL table's purpose, columns, types, constraints, sensitivit
 | `connections` | `id` (`UUID`) | `requester_user_id`, `addressee_user_id`, `status`, `UNIQUE`, `CHECK(requester != addressee)` | Internal | `IMPLEMENTED` |
 | `sprints` | `id` (`UUID`) | `owner_user_id`, `startup_id`, `title`, `stage`, `problem`, `solution`, `prototype`, `market_research`, `pilot_programs`, `funding`, `pitchdeck_locked` | Public selective / locked deck | `IMPLEMENTED` |
 
+## Phase 4 Schema (`0003_phase4_comm_notifications`) — `IMPLEMENTED`
+
+| Table | Primary Key | Key Columns & Constraints | Sensitivity | Status |
+|---|---|---|---|---|
+| `conversations` | `id` (`UUID`) | `is_group`, `title`, `created_at`, `updated_at` | Private | `IMPLEMENTED` |
+| `conversation_members` | `id` (`UUID`) | `conversation_id`, `user_id`, `UNIQUE(conversation_id, user_id)` | Private | `IMPLEMENTED` |
+| `messages` | `id` (`UUID`) | `conversation_id`, `sender_user_id`, `client_message_id`, `body`, `UNIQUE(sender_user_id, client_message_id)` | Private | `IMPLEMENTED` |
+| `message_receipts` | `id` (`UUID`) | `message_id`, `user_id`, `status` (`DELIVERED`/`READ`), `UNIQUE(message_id, user_id)` | Private | `IMPLEMENTED` |
+| `notifications` | `id` (`UUID`) | `recipient_user_id`, `actor_user_id`, `category`, `title`, `body`, `action_type`, `is_read`, `archived` | Private | `IMPLEMENTED` |
+| `device_tokens` | `id` (`UUID`) | `user_id`, `platform`, `token` (`UNIQUE`) | Security / PII | `IMPLEMENTED` |
+| `outbox_events` | `id` (`UUID`) | `event_type`, `payload_json`, `status`, `attempts`, `created_at`, `published_at` | Internal | `IMPLEMENTED` |
+
 ## Planned Key Conventions (Applied When Tables Are Approved)
 
 | Standard Field | Type | Constraint | Sensitivity | Description |

@@ -26,14 +26,16 @@ Tracks SprintX REST API endpoints and WebSocket endpoints by module, authenticat
 | `services/api` | `POST /api/v1/posts/{id}/reactions`, `GET/POST /api/v1/posts/{id}/comments` | Bearer | Toggle `LIKE`/`BOOKMARK` and post comments | `IMPLEMENTED` |
 | `services/api` | `GET/POST /api/v1/startups`, `GET/POST /api/v1/sprints`, `PATCH /api/v1/sprints/{id}` | Bearer | Startups & Sprint milestones (owner-only updates) | `IMPLEMENTED` |
 | `services/api` | `POST /api/v1/media/upload-url` | Bearer | MIME/size validation & metadata record (S3 presign pending bucket) | `IMPLEMENTED` (stub) |
-| `services/realtime` | `GET /health` | Public | `{ status, service, environment }` | `IMPLEMENTED` |
+| `services/api` | `GET/POST /api/v1/conversations`, `GET/POST /api/v1/conversations/{id}/messages` | Bearer (member-only) | Durable chat history & idempotent send (`client_message_id` + outbox) | `IMPLEMENTED` |
+| `services/api` | `POST /api/v1/messages/{id}/receipt` | Bearer (member-only) | Upsert `DELIVERED`/`READ` receipt | `IMPLEMENTED` |
+| `services/api` | `GET /api/v1/notifications?tab=`, `POST /api/v1/notifications/{id}/{read,archive}` | Bearer (owner-only) | `all`/`mentions`/`replies` inbox, read & archive | `IMPLEMENTED` |
+| `services/api` | `POST /api/v1/devices/token` | Bearer | Register FCM device token (`android`/`ios`/`web`) | `IMPLEMENTED` |
+| `services/realtime` | `GET /health`, `WS /ws/chat/{conversation_id}` | Public (token/membership hardening in prod) | Health, ping/pong heartbeat & room broadcast | `IMPLEMENTED` |
 
 ## Planned Endpoint Groups (Future Phases — Exact Schemas TBD per Phase)
 
 | Module | Representative Capabilities | Auth | Phase | Status |
 |---|---|---|---|---|
-| `chat` | Conversation list, history pagination, WebSocket connect | Bearer + Membership | Phase 4 | `PLANNED` |
-| `notifications` | Inbox list, mark read, device token registration | Bearer | Phase 4 | `PLANNED` |
 | `ecosystem` | Communities, projects, jobs, mentorship, investors, hubs | Bearer / Role | Phase 5 | `PLANNED` |
 | `events` / `payments` / `tickets` | Event discovery, booking reservation, Razorpay order/verify/webhook, QR check-in | Bearer / HMAC Webhook / Organizer | Phase 6 | `PLANNED` |
 | `admin` | Moderation queue, user role management, audit logs, broadcasts | Admin / Moderator RBAC | Phase 2–6 | `PLANNED` |
