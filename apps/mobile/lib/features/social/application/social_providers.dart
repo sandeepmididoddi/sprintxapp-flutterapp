@@ -97,19 +97,38 @@ const List<ArticleItem> _initialArticles = [
     rating: 4.5,
     likesCount: 48,
     fromConnection: true,
+    mediaImages: [
+      ThreadImageMedia(
+        assetPath: 'assets/images/logo_sprintx_3d_teal.jpg',
+        caption: 'SprintX 4i Ecosystem Showcase · Slide 1/3',
+      ),
+      ThreadImageMedia(
+        assetPath: 'assets/images/gem_amethyst.png',
+        caption: '01 · Inspire — DeepTech & AI Vision · Slide 2/3',
+      ),
+      ThreadImageMedia(
+        assetPath: 'assets/images/gem_emerald.png',
+        caption: '04 · Impact — Scaling CleanTech & Robotics · Slide 3/3',
+      ),
+    ],
   ),
   ArticleItem(
     id: 'art-2',
     title: 'SprintX Is The Right Platform To Connect',
     subtitle: 'Uniting founders, investors, hubs, and builders in one ecosystem.',
     body:
-        'Discover startups, share milestones through structured Sprints, and connect directly '
-        'with mentors, accelerators, and investors who back high-impact execution.',
+        'Watch our 28-second hardware & swap-station product demo! Share milestones through '
+        'structured Sprints and connect directly with mentors, accelerators, and investors.',
     authorName: 'Deepak K',
     authorRole: 'Founder @Quantum.ai',
     category: 'Founders',
     rating: 4.8,
     likesCount: 31,
+    videoDemo: ThreadVideoMedia(
+      fileName: 'GreenCharge_Swap_Demo_28s.mp4',
+      durationSeconds: 28,
+      title: '3-Min EV Battery Swap Demo (30s Limit)',
+    ),
   ),
   ArticleItem(
     id: 'art-3',
@@ -124,6 +143,11 @@ const List<ArticleItem> _initialArticles = [
     rating: 4.6,
     likesCount: 64,
     fromConnection: true,
+    documentAttachment: ThreadDocMedia(
+      fileName: 'Seed_Funding_Readiness_Deck.pdf',
+      sizeLabel: '1.8 MB',
+      extension: 'PDF',
+    ),
   ),
 ];
 
@@ -234,6 +258,9 @@ class SocialFeedNotifier extends Notifier<SocialFeedState> {
     required String category,
     required String authorName,
     required String authorRole,
+    List<ThreadImageMedia> mediaImages = const [],
+    ThreadVideoMedia? videoDemo,
+    ThreadDocMedia? documentAttachment,
   }) {
     final post = ArticleItem(
       id: 'local-${DateTime.now().millisecondsSinceEpoch}',
@@ -245,6 +272,9 @@ class SocialFeedNotifier extends Notifier<SocialFeedState> {
       category: category,
       likesCount: 0,
       fromConnection: true,
+      mediaImages: mediaImages,
+      videoDemo: videoDemo,
+      documentAttachment: documentAttachment,
     );
     state = state.copyWith(articles: [post, ...state.articles]);
   }

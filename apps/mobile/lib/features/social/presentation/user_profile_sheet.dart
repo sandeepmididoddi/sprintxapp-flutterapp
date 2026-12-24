@@ -12,15 +12,14 @@ Future<void> showUserProfileSheet(
   required String role,
   String bio = 'Angel investor focused on disruptive innovation. Passionate about tech startups.',
 }) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.white,
-    clipBehavior: Clip.antiAlias,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => Scaffold(
+        backgroundColor: Colors.white,
+        body: _OtherProfileSheetBody(name: name, role: role, bio: bio),
+      ),
     ),
-    builder: (ctx) => _OtherProfileSheetBody(name: name, role: role, bio: bio),
   );
 }
 
@@ -46,14 +45,15 @@ class _OtherProfileSheetBodyState extends State<_OtherProfileSheetBody> {
   @override
   Widget build(BuildContext context) {
     return Column(
-      mainAxisSize: MainAxisSize.min,
       children: [
         // Exact Figma royal blue header block
         Container(
           width: double.infinity,
           color: _kFigmaProfileBlue,
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-          child: Column(
+          child: SafeArea(
+            bottom: false,
+            child: Column(
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -166,6 +166,7 @@ class _OtherProfileSheetBodyState extends State<_OtherProfileSheetBody> {
               ),
             ],
           ),
+          ),
         ),
         // Exact Figma blue pill segmented tab bar
         Container(
@@ -203,9 +204,10 @@ class _OtherProfileSheetBodyState extends State<_OtherProfileSheetBody> {
             }).toList(),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-          child: _tab == 0
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+            child: _tab == 0
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -261,6 +263,7 @@ class _OtherProfileSheetBodyState extends State<_OtherProfileSheetBody> {
                             ),
                           ),
                         ),
+          ),
         ),
       ],
     );

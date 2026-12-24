@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/glass_widgets.dart';
+// FUTURE (Phase 7 — AI/MCP parked): import '../../ai/presentation/ai_pitch_sheet.dart';
 
 class _FourIStage {
   const _FourIStage({
@@ -71,14 +73,16 @@ class FourIPathScreen extends StatelessWidget {
     final primary = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
+      backgroundColor: isDark ? Colors.transparent : null,
       appBar: AppBar(title: const Text('4i Path')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Row(
+          GlassContainer(
+            borderRadius: 22,
+            blurSigma: 14,
+            padding: const EdgeInsets.all(18),
+            child: Row(
                 children: [
                   ClipOval(
                     child: Container(
@@ -112,7 +116,6 @@ class FourIPathScreen extends StatelessWidget {
                 ],
               ),
             ),
-          ),
           const SizedBox(height: 16),
           GridView.builder(
             shrinkWrap: true,
@@ -211,6 +214,14 @@ class FourIPathScreen extends StatelessWidget {
               );
             },
           ),
+          // FUTURE (Phase 7 — AI/MCP parked):
+          // Re-enable this card when AI Pitch Assistant is approved for launch.
+          // Card(
+          //   child: ListTile(
+          //     title: const Text('AI Pitch Assistant'),
+          //     onTap: () => showAiPitchSheet(context),
+          //   ),
+          // ),
         ],
       ),
     );

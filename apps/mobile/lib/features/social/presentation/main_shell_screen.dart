@@ -2,17 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/glass_widgets.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../application/social_providers.dart';
 import 'explore_screen.dart';
-import 'four_i_path_screen.dart';
 import 'home_feed_screen.dart';
 import 'nc_screen.dart';
 import 'profile_screen.dart';
 import 'publish_screen.dart';
 
-/// Navigation shell keeping all current tabs intact while adding Option B (`4i` / `4i Path`)
-/// as the **2nd navigation tab** only.
+/// Glass floating 5-tab navigation shell (`Home`, `Explore`, `Create`, `NC`, `Profile`).
 class MainShellScreen extends ConsumerStatefulWidget {
   const MainShellScreen({super.key});
 
@@ -35,7 +34,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
     final notifier = ref.read(socialFeedProvider.notifier);
     notifier.setHomeTab(exploreTab);
     if (filter != null) notifier.setFilter(filter);
-    _selectTab(2);
+    _selectTab(1);
   }
 
   @override
@@ -45,30 +44,33 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
     final pages = [
       HomeFeedScreen(
         onOpenExplore: _openExplore,
-        onOpenProfile: () => _selectTab(5),
+        onOpenProfile: () => _selectTab(4),
       ),
-      const FourIPathScreen(),
       const ExploreScreen(),
       const PublishScreen(),
       const NcScreen(),
       const ProfileScreen(),
     ];
 
+    final bodyContent = IndexedStack(index: _tabIndex, children: pages);
+
     return Scaffold(
-      body: IndexedStack(index: _tabIndex, children: pages),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: isDark ? Theme.of(context).colorScheme.surface : Colors.white,
-          border: Border(
-            top: BorderSide(
-              color: isDark ? Colors.white12 : const Color(0x14000000),
-            ),
-          ),
-        ),
-        child: SafeArea(
-          top: false,
+      extendBody: true,
+      body: isDark ? MeshGradientBackdrop(child: bodyContent) : bodyContent,
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: GlassContainer(
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          borderRadius: 28,
+          blurSigma: 16,
+          tintColor: isDark
+              ? const Color(0xFF0E0E18).withValues(alpha: 0.78)
+              : Colors.white.withValues(alpha: 0.84),
+          borderColor: isDark
+              ? Colors.white.withValues(alpha: 0.14)
+              : Colors.black.withValues(alpha: 0.08),
           child: SizedBox(
-            height: 68,
+            height: 66,
             child: Row(
               children: [
                 _BottomNavTab(
@@ -79,64 +81,19 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
                   activeColor: primary,
                   onTap: () => _selectTab(0),
                 ),
-                // Option B — Compact `4i Path` tab as the 2nd navigation item
-                Expanded(
-                  child: Tooltip(
-                    message: '4i Path',
-                    child: InkWell(
-                      onTap: () => _selectTab(1),
-                      child: Center(
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: _tabIndex == 1
-                                ? primary
-                                : primary.withValues(alpha: 0.10),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '4i',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w900,
-                                  fontStyle: FontStyle.italic,
-                                  color: _tabIndex == 1 ? Colors.white : primary,
-                                  height: 1.0,
-                                ),
-                              ),
-                              Text(
-                                '4i Path',
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                  color: _tabIndex == 1 ? Colors.white : primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
                 _BottomNavTab(
                   icon: Icons.search_rounded,
                   activeIcon: Icons.search_rounded,
                   label: 'Explore',
-                  selected: _tabIndex == 2,
+                  selected: _tabIndex == 1,
                   activeColor: primary,
-                  onTap: () => _selectTab(2),
+                  onTap: () => _selectTab(1),
                 ),
                 Expanded(
                   child: Tooltip(
                     message: 'Create',
                     child: InkWell(
-                      onTap: () => _selectTab(3),
+                      onTap: () => _selectTab(2),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -161,8 +118,8 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
                             'Create',
                             style: TextStyle(
                               fontSize: 9.5,
-                              fontWeight: _tabIndex == 3 ? FontWeight.w700 : FontWeight.w500,
-                              color: _tabIndex == 3 ? primary : null,
+                              fontWeight: _tabIndex == 2 ? FontWeight.w700 : FontWeight.w500,
+                              color: _tabIndex == 2 ? primary : null,
                             ),
                           ),
                         ],
@@ -174,17 +131,17 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
                   icon: Icons.forum_outlined,
                   activeIcon: Icons.forum_rounded,
                   label: 'NC',
-                  selected: _tabIndex == 4,
+                  selected: _tabIndex == 3,
                   activeColor: primary,
-                  onTap: () => _selectTab(4),
+                  onTap: () => _selectTab(3),
                 ),
                 _BottomNavTab(
                   icon: Icons.person_outline_rounded,
                   activeIcon: Icons.person_rounded,
                   label: 'Profile',
-                  selected: _tabIndex == 5,
+                  selected: _tabIndex == 4,
                   activeColor: primary,
-                  onTap: () => _selectTab(5),
+                  onTap: () => _selectTab(4),
                 ),
               ],
             ),

@@ -6,14 +6,17 @@
 
 Authoritative screen-first inventory tying every approved Figma mockup to its SprintX platform, route, phase, components, API dependencies, states, and implementation status.
 
-## Design System Tokens Extracted from Figma
+## Design System Direction (Approved Update)
 
-- **Primary Brand Blue:** `#1B4FE0` (auth headers, primary CTAs, active nav pill, links)
-- **Accent Violet:** `#8B1FF5` (SprintX circular swoosh logo, lavender wash `#EAE6FF`)
-- **Accent Green:** `#22C96B` (Welcome Sign In CTA, Request Join CTA, verified check, confirmation, READY stage)
-- **Onboarding Gradient:** `#2557F6` → `#6EE7B7` (blue-to-mint bottom sheets)
-- **Profile Header Gradient:** `#6AF3FF` → `#FFFFFF` (own profile wave) / `#1B4FE0` (other profile)
-- **Bottom Nav Bar:** Dark navy `#0B0F1A` with 5 tabs: `Home`, `Explore`, `Publish`, `Community` (red badge), `Profile`
+**Design Terminology:** `Premium Glassmorphism + Soft Neumorphism + Mesh Gradient + 3D Floating Elements`
+
+- **Very 1st Screen Background:** `#050508` (Obsidian black with subtle deep-purple / electric blue / magenta mesh radial glows)
+- **Cards & Overlays:** Selective frosted-glass surfaces (`BackdropFilter` blur + translucent hairline border) — never heavy blur on body text or every component so readability stays crisp
+- **Buttons:** Soft neumorphic pill interaction (e.g., luminous `"Get Started"` pill CTA on Screen 1)
+- **Highlights:** SprintX purple (`#7C3AED`), electric blue (`#2563EB`), and magenta (`#EC4899`)
+- **Navigation:** Glass floating bottom navigation bar (`Home`, `4i Path` Option B pill, `Explore`, `Create`, `NC`, `Profile`)
+- **Gemstones:** Transparent 3D floating PNG assets (`gem_hero.png`, `gems_cluster.png`)
+- **Typography:** `Plus Jakarta Sans + Inter` (default pairing in Settings)
 
 ## Phase 2 — Auth & Onboarding Screens (From `screen_01.png` & `screen_02.png`)
 

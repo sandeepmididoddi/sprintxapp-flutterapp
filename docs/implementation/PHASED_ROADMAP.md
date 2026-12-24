@@ -31,8 +31,8 @@ flowchart LR
 | **Phase 4** — Communication | `0003_phase4_comm_notifications` migration, durable chat + idempotency + receipts + outbox + notifications + FCM device-token APIs, `services/realtime` WebSocket heartbeat/room broadcast, Flutter Notifications (`All`/`Mentions`/`Replies` + swipe archive) & Chat UI | Production Redis pub/sub fan-out, WS token verification & FCM/SES worker relay | `IMPLEMENTED` (UI sample state + in-process WS hub for local dev) |
 | **Phase 5** — Ecosystem | `0004_phase5_ecosystem` migration, Communities (`Request Join` + owner approve), Jobs (idempotent apply), Mentorship requests (mentor respond), Hubs APIs & Flutter Ecosystem tab | Connect Flutter UI to live Postgres APIs | `IMPLEMENTED` (UI sample state) |
 | **Phase 6** — Events & Payments | `0005_phase6_events_payments` migration, integer-paise bookings (`Idempotency-Key`), Razorpay HMAC verify & webhook deduplication, opaque QR token issuance, atomic one-time check-in, refunds & Flutter Events/Checkout/QR UI | Live Razorpay SDK keys + MapLibre tile provider selection | `IMPLEMENTED` (UI preview; Razorpay secrets pending) |
-| **Phase 7** — AI & MCP | Gemini integration under `services/ai/`, scoped MCP tools, privacy/rate controls | Data minimization & non-critical-path isolation verified | `PLANNED` |
-| **Phase 8** — Production Readiness | Security audit, load tests, monitoring/alerts, DR drill, Terraform prod review, CI/CD gates | All items in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) signed off | `PLANNED` |
+| **Phase 7** — AI & MCP | Parked template under `services/ai/` and commented mobile hook (`FourIPathScreen`) for future rollout | Explicit approval + `GEMINI_API_KEY` secret in AWS Secrets Manager | `PLANNED` (parked template) |
+| **Phase 8** — Production Readiness | CI extended to all 4 Python services + web + Flutter, release checklist & security guardrails documented | Load test, live RDS Postgres dry-run, Terraform prod review, and release sign-off in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) | `IN PROGRESS` (local checks ready; AWS provisioning pending) |
 
 ## Open Questions
 

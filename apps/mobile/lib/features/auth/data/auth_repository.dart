@@ -123,6 +123,60 @@ class AuthRepository {
     await _auth.sendPasswordResetEmail(email: email.trim());
   }
 
+  /// Sends an SMS OTP via Firebase Phone Auth.
+  /// On Web, Firebase returns a [ConfirmationResult] (and uses reCAPTCHA).
+  Future<ConfirmationResult> sendMobileOtpWeb(String phoneNumber) async {
+    return _auth.signInWithPhoneNumber(phoneNumber.trim());
+  }
+
+  /// Confirms the 6-digit OTP code from [ConfirmationResult] and syncs backend session.
+  Future<AuthUserSession> confirmMobileOtpWeb({
+    required ConfirmationResult confirmationResult,
+    required String smsCode,
+  }) async {
+    final cred = await confirmationResult.confirm(smsCode.trim());
+    final user = cred.user;
+    if (user == null) throw StateError('Phone verification returned no user');
+    return _syncBackendSession(user);
+  }
+
+  /// Native Android/iOS Firebase Phone Auth flow.
+  Future<void> verifyMobileOtpNative({
+    required String phoneNumber,
+    required void Function(String verificationId) onCodeSent,
+    required void Function(FirebaseAuthException error) onFailed,
+    required void Function(AuthUserSession session) onAutoVerified,
+  }) async {
+    await _auth.verifyPhoneNumber(
+      phoneNumber: phoneNumber.trim(),
+      verificationCompleted: (credential) async {
+        final cred = await _auth.signInWithCredential(credential);
+        final user = cred.user;
+        if (user != null) {
+          onAutoVerified(await _syncBackendSession(user));
+        }
+      },
+      verificationFailed: onFailed,
+      codeSent: (verificationId, _) => onCodeSent(verificationId),
+      codeAutoRetrievalTimeout: (_) {},
+    );
+  }
+
+  /// Confirms native SMS code using the `verificationId` from [verifyMobileOtpNative].
+  Future<AuthUserSession> confirmMobileOtpNative({
+    required String verificationId,
+    required String smsCode,
+  }) async {
+    final credential = PhoneAuthProvider.credential(
+      verificationId: verificationId,
+      smsCode: smsCode.trim(),
+    );
+    final cred = await _auth.signInWithCredential(credential);
+    final user = cred.user;
+    if (user == null) throw StateError('Phone verification returned no user');
+    return _syncBackendSession(user);
+  }
+
   Future<AuthUserSession> completeOnboarding({
     required String firstName,
     required String lastName,

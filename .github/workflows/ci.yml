@@ -57,6 +57,23 @@ jobs:
       - name: Pytest
         run: uv run pytest
 
+  # FUTURE (Phase 7 — AI/MCP parked): uncomment when AI & MCP rollout is approved.
+  # backend-ai:
+  #   name: AI & MCP Service (lint & test)
+  #   runs-on: ubuntu-latest
+  #   defaults:
+  #     run:
+  #       working-directory: services/ai
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - uses: astral-sh/setup-uv@v5
+  #     - name: Install Python 3.12 & dependencies
+  #       run: uv sync --python 3.12 --dev
+  #     - name: Ruff lint
+  #       run: uv run ruff check .
+  #     - name: Pytest
+  #       run: uv run pytest
+
   web-monorepo:
     name: Web & Admin Monorepo (typecheck, test & build)
     runs-on: ubuntu-latest

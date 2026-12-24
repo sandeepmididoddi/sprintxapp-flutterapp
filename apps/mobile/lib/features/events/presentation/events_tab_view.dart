@@ -223,73 +223,89 @@ class EventsTabView extends StatelessWidget {
 }
 
 Future<void> showEventDetailSheet(BuildContext context, EventPreviewItem event) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (ctx) => Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            height: 110,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              gradient: const LinearGradient(
-                colors: [Color(0xFF0F172A), _kEventBlue],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            padding: const EdgeInsets.all(16),
-            child: Align(
-              alignment: Alignment.bottomLeft,
-              child: Text(
-                event.title,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (ctx) => Scaffold(
+        appBar: AppBar(title: const Text('Event Details')),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        height: 150,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF0F172A), _kEventBlue],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                        ),
+                        padding: const EdgeInsets.all(18),
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
+                          child: Text(
+                            event.title,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          const Icon(Icons.calendar_today_outlined, size: 17, color: _kEventBlue),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(event.dateLine)),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          const Icon(Icons.location_on_outlined, size: 17, color: _kEventBlue),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(event.venue)),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      Text('About Event', style: Theme.of(ctx).textTheme.titleMedium),
+                      const SizedBox(height: 6),
+                      Text(
+                        event.about,
+                        style: const TextStyle(color: AppColors.textSecondary, height: 1.5),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              const Icon(Icons.calendar_today_outlined, size: 16, color: _kEventBlue),
-              const SizedBox(width: 8),
-              Expanded(child: Text(event.dateLine)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: _kEventBlue),
+                  onPressed: () {
+                    Navigator.of(ctx).pushReplacement(
+                      MaterialPageRoute<void>(
+                        fullscreenDialog: true,
+                        builder: (_) => _RazorpayCheckoutPage(event: event),
+                      ),
+                    );
+                  },
+                  child: Text('BUY TICKET · ${event.formattedPrice}'),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              const Icon(Icons.location_on_outlined, size: 16, color: _kEventBlue),
-              const SizedBox(width: 8),
-              Expanded(child: Text(event.venue)),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text('About Event', style: Theme.of(ctx).textTheme.titleMedium),
-          const SizedBox(height: 4),
-          Text(event.about, style: const TextStyle(color: AppColors.textSecondary, height: 1.45)),
-          const SizedBox(height: 20),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: _kEventBlue),
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              showRazorpayCheckoutSheet(context, event);
-            },
-            child: Text('BUY TICKET · ${event.formattedPrice}'),
-          ),
-        ],
+        ),
       ),
     ),
   );
@@ -298,117 +314,152 @@ Future<void> showEventDetailSheet(BuildContext context, EventPreviewItem event) 
 /// Checkout flow matching SprintX security rules: delegates card/UPI capture to Razorpay SDK
 /// (NEVER collects raw card numbers or CVV inside SprintX form fields).
 Future<void> showRazorpayCheckoutSheet(BuildContext context, EventPreviewItem event) {
-  return showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (ctx) => Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'Checkout via Razorpay',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            event.pricePaise == 0
-                ? 'Free registration — instant opaque QR ticket issued by backend.'
-                : 'Cards, UPI (PhonePe / GPay / Paytm), and Net Banking are handled securely '
-                    'inside Razorpay Checkout. SprintX never stores card numbers or CVV.',
-            style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.45),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Total Payment', style: TextStyle(fontWeight: FontWeight.w700)),
-              Text(
-                event.formattedPrice,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: _kEventBlue),
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              showTicketConfirmationSheet(context, event);
-            },
-            child: Text(event.pricePaise == 0 ? 'Confirm Free Ticket' : 'Confirm Preview Booking'),
-          ),
-        ],
-      ),
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => _RazorpayCheckoutPage(event: event),
     ),
   );
 }
 
+class _RazorpayCheckoutPage extends StatelessWidget {
+  const _RazorpayCheckoutPage({required this.event});
+
+  final EventPreviewItem event;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Checkout via Razorpay')),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Checkout via Razorpay',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                event.pricePaise == 0
+                    ? 'Free registration — instant opaque QR ticket issued by backend.'
+                    : 'Cards, UPI (PhonePe / GPay / Paytm), and Net Banking are handled securely '
+                        'inside Razorpay Checkout. SprintX never stores card numbers or CVV.',
+                style: const TextStyle(fontSize: 14, color: AppColors.textSecondary, height: 1.5),
+              ),
+              const SizedBox(height: 24),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Total Payment', style: TextStyle(fontWeight: FontWeight.w700)),
+                      Text(
+                        event.formattedPrice,
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Spacer(),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: _kEventBlue),
+                onPressed: () {
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute<void>(
+                      fullscreenDialog: true,
+                      builder: (_) => _TicketConfirmationPage(event: event),
+                    ),
+                  );
+                },
+                child: Text(
+                  event.pricePaise == 0 ? 'Confirm Free Ticket' : 'Confirm Preview Booking',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 Future<void> showTicketConfirmationSheet(BuildContext context, EventPreviewItem event) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (ctx) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-        children: [
-          const CircleAvatar(
-            radius: 30,
-            backgroundColor: _kConfirmGreen,
-            child: Icon(Icons.check_rounded, color: Colors.white, size: 36),
-          ),
-          const SizedBox(height: 14),
-          const Text(
-            'Your Booking is confirmed',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            event.title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              border: Border.all(color: AppColors.border),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Column(
-              children: [
-                Icon(Icons.qr_code_2_rounded, size: 96, color: AppColors.textPrimary),
-                SizedBox(height: 6),
-                Text(
-                  'Opaque token: spx_tkt_preview_only',
-                  style: TextStyle(fontSize: 11, fontFamily: 'monospace'),
-                ),
-                Text(
-                  'Zero PII or payment info inside QR payload',
-                  style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: _kEventBlue),
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Done'),
-          ),
-        ],
-      ),
-      ),
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => _TicketConfirmationPage(event: event),
     ),
   );
+}
+
+class _TicketConfirmationPage extends StatelessWidget {
+  const _TicketConfirmationPage({required this.event});
+
+  final EventPreviewItem event;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ticket Confirmed')),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              const Spacer(),
+              const CircleAvatar(
+                radius: 34,
+                backgroundColor: _kConfirmGreen,
+                child: Icon(Icons.check_rounded, color: Colors.white, size: 40),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Your Booking is confirmed',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                event.title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 22),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  border: Border.all(color: AppColors.border),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: const Column(
+                  children: [
+                    Icon(Icons.qr_code_2_rounded, size: 120, color: AppColors.textPrimary),
+                    SizedBox(height: 8),
+                    Text(
+                      'Opaque token: spx_tkt_preview_only',
+                      style: TextStyle(fontSize: 12, fontFamily: 'monospace'),
+                    ),
+                    Text(
+                      'Zero PII or payment info inside QR payload',
+                      style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: _kEventBlue),
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Done'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

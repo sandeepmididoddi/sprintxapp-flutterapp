@@ -16,12 +16,14 @@ void main() {
     await tester.pumpWidget(
       const ProviderScope(child: SprintXApp()),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('SprintX'), findsOneWidget);
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Get Started'), findsOneWidget);
     expect(find.text('"Where Startups Take\nFlight! Worldwide"'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Continue to onboarding'));
+    await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
 
     expect(find.text('Skip >>'), findsOneWidget);
@@ -37,8 +39,8 @@ void main() {
     await tester.pumpWidget(
       const ProviderScope(child: SprintXApp()),
     );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Continue to onboarding'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Skip >>'));
     await tester.pumpAndSettle();
@@ -46,9 +48,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sign in to your\nAccount'), findsOneWidget);
+    expect(find.text('Welcome to SprintXApp'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+    final signInBtn = find.widgetWithText(ElevatedButton, 'Sign In');
+    await tester.ensureVisible(signInBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(signInBtn);
     await tester.pump();
     expect(find.text('Enter a valid email address'), findsOneWidget);
   });
@@ -70,7 +76,9 @@ void main() {
     final carousel = find.byType(PageView);
     await tester.drag(carousel, const Offset(-500, 0));
     await tester.pumpAndSettle();
-    expect(find.text('4i Path in SprintX'), findsOneWidget);
+    expect(find.text('4i Path in SprintX'), findsAtLeastNWidgets(1));
+    expect(find.text('01 · Inspire'), findsOneWidget);
+    expect(find.text('04 · Impact'), findsOneWidget);
 
     await tester.drag(carousel, const Offset(-500, 0));
     await tester.pumpAndSettle();
@@ -78,16 +86,50 @@ void main() {
 
     expect(find.text('Trending in SprintX'), findsOneWidget);
     expect(find.text('GreenCharge'), findsOneWidget);
+    expect(find.text('4i Path in SprintX'), findsAtLeastNWidgets(1));
+    expect(find.text('01 · Inspire'), findsOneWidget);
+    expect(find.text('04 · Impact'), findsOneWidget);
     expect(find.text('Startup Jobs'), findsOneWidget);
+    expect(find.text('sprintxapp'), findsOneWidget);
 
-    // 2nd bottom tab is Option B (`4i Path`)
-    await tester.tap(find.byTooltip('4i Path'));
+    // 4i Path tab is removed from bottom nav; section lives on Home with Refer link
+    expect(find.byTooltip('4i Path'), findsNothing);
+    final referBtn = find.text('Refer');
+    await tester.ensureVisible(referBtn);
     await tester.pumpAndSettle();
-    expect(find.text('4i Path in SprintX'), findsOneWidget);
-    expect(find.text('Inspire'), findsOneWidget);
-    expect(find.text('Innovate'), findsOneWidget);
-    expect(find.text('Initiate'), findsOneWidget);
-    expect(find.text('Impact'), findsOneWidget);
+    await tester.tap(referBtn);
+    await tester.pump();
+    expect(find.textContaining('Referral link copied:'), findsOneWidget);
+
+    // Tapping a Startup Job opens the centered transparent glass popup dialog
+    final jobCard = find.text('Battery Systems Engineer');
+    await tester.ensureVisible(jobCard);
+    await tester.pumpAndSettle();
+    await tester.tap(jobCard);
+    await tester.pumpAndSettle();
+    expect(find.text('Role Overview'), findsOneWidget);
+    expect(find.text('Posted by GreenCharge'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+
+    // Hubs quick tile opens dedicated Nearby Hubs & Accelerators with map (no Events tab)
+    final hubsTile = find.text('Hubs');
+    await tester.ensureVisible(hubsTile);
+    await tester.pumpAndSettle();
+    await tester.tap(hubsTile);
+    await tester.pumpAndSettle();
+    expect(find.text('Nearby Hubs & Accelerators'), findsOneWidget);
+    expect(find.text('Nearby Accelerators & Hubs Map'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    // Investors quick tile opens Nearby Interested Investors with filters
+    await tester.tap(find.text('Investors'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nearby Interested Investors'), findsOneWidget);
+    expect(find.text('Meera Krishnan'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
 
     // 4th bottom tab is renamed NC and hosts Communities
     await tester.tap(find.byTooltip('NC'));
@@ -106,6 +148,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('RECOMMENDED'), findsOneWidget);
     expect(find.textContaining('YOUR CONNECTIONS'), findsOneWidget);
+
+    // Create tab shows full inline Thread cards with Like/Comment/Share/Save (no popup)
+    await tester.tap(find.byTooltip('Create'));
+    await tester.pumpAndSettle();
+    expect(find.text('New Thread'), findsOneWidget);
+    expect(find.text('RECENT THREADS'), findsOneWidget);
+    expect(find.text('Share'), findsWidgets);
+    expect(find.text('Save'), findsWidgets);
 
     // Profile -> Sprint pitch sheet + Settings & Theme presets
     await tester.tap(find.byTooltip('Profile'));
@@ -137,7 +187,7 @@ void main() {
 
     await tester.tap(find.text('BUY TICKET · ₹192.50'));
     await tester.pumpAndSettle();
-    expect(find.text('Checkout via Razorpay'), findsOneWidget);
+    expect(find.text('Checkout via Razorpay'), findsAtLeastNWidgets(1));
 
     await tester.tap(find.text('Confirm Preview Booking'));
     await tester.pumpAndSettle();

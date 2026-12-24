@@ -2,75 +2,114 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/glass_widgets.dart';
 import '../../../core/widgets/sprintx_logo.dart';
 
-/// Screen ID: `AUTH-MOB-007` — Welcome To SprintX (`screen_01.png`).
+/// Screen ID: `AUTH-MOB-007` — Welcome To SprintX
+/// Upgraded with **Premium Glassmorphism + Soft Neumorphism + Mesh Gradient + 3D Floating Elements**.
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            height: 200,
-            decoration: const BoxDecoration(
-              color: AppColors.primaryBlue,
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
-            ),
-            alignment: Alignment.bottomCenter,
-            padding: const EdgeInsets.only(bottom: 32),
-            child: const Text(
-              'Welcome To SprintX',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 28,
-                fontWeight: FontWeight.w500,
-                fontStyle: FontStyle.italic,
+      backgroundColor: SprintXGlassColors.obsidian,
+      body: MeshGradientBackdrop(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Subtle floating 3D gemstone accent in the background
+            Positioned(
+              top: 40,
+              right: -50,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: 0.45,
+                  child: Image.asset(
+                    'assets/images/gem_hero.png',
+                    width: 210,
+                    height: 210,
+                    fit: BoxFit.contain,
+                  ),
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const SprintXLogo(size: 196),
-                  const SizedBox(height: 52),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryBlue,
-                        shape: const StadiumBorder(),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                child: Column(
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: IconButton(
+                        onPressed: () => context.go('/'),
+                        icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                       ),
-                      onPressed: () => context.push('/auth/register'),
-                      child: const Text('Register'),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.accentGreen,
-                        shape: const StadiumBorder(),
+                    const Spacer(),
+                    GlassContainer(
+                      borderRadius: 28,
+                      blurSigma: 16,
+                      padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
+                      tintColor: Colors.white.withValues(alpha: 0.08),
+                      borderColor: Colors.white.withValues(alpha: 0.16),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'Welcome To SprintX',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Connect with founders, investors, hubs & live events worldwide.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Color(0xFFB8B8CC),
+                              fontSize: 13.5,
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          const SprintXLogo(size: 164),
+                          const SizedBox(height: 30),
+                          NeumorphicPillButton(
+                            label: 'Register',
+                            onPressed: () => context.push('/auth/register'),
+                          ),
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 50,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.accentGreen,
+                                foregroundColor: Colors.white,
+                                shape: const StadiumBorder(),
+                              ),
+                              onPressed: () => context.push('/auth/sign-in'),
+                              child: const Text(
+                                'Sign In',
+                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      onPressed: () => context.push('/auth/sign-in'),
-                      child: const Text('Sign In'),
                     ),
-                  ),
-                ],
+                    const Spacer(),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

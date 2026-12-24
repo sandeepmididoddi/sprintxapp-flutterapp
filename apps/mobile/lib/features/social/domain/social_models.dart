@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 enum SprintStage {
   ideation('IDEATION', 0.25),
   mvp('MVP', 0.50),
@@ -7,6 +9,42 @@ enum SprintStage {
   const SprintStage(this.label, this.progress);
   final String label;
   final double progress;
+}
+
+class ThreadImageMedia {
+  const ThreadImageMedia({
+    this.bytes,
+    this.assetPath,
+    this.caption,
+  });
+
+  final Uint8List? bytes;
+  final String? assetPath;
+  final String? caption;
+}
+
+class ThreadVideoMedia {
+  const ThreadVideoMedia({
+    required this.fileName,
+    required this.durationSeconds,
+    this.title,
+  });
+
+  final String fileName;
+  final int durationSeconds; // enforced <= 30s
+  final String? title;
+}
+
+class ThreadDocMedia {
+  const ThreadDocMedia({
+    required this.fileName,
+    required this.sizeLabel,
+    required this.extension,
+  });
+
+  final String fileName;
+  final String sizeLabel;
+  final String extension;
 }
 
 class ArticleItem {
@@ -23,6 +61,9 @@ class ArticleItem {
     this.likedByMe = false,
     this.bookmarkedByMe = false,
     this.fromConnection = false,
+    this.mediaImages = const [],
+    this.videoDemo,
+    this.documentAttachment,
   });
 
   final String id;
@@ -37,6 +78,9 @@ class ArticleItem {
   final bool likedByMe;
   final bool bookmarkedByMe;
   final bool fromConnection;
+  final List<ThreadImageMedia> mediaImages;
+  final ThreadVideoMedia? videoDemo;
+  final ThreadDocMedia? documentAttachment;
 
   ArticleItem copyWith({
     int? likesCount,
@@ -56,6 +100,9 @@ class ArticleItem {
       likedByMe: likedByMe ?? this.likedByMe,
       bookmarkedByMe: bookmarkedByMe ?? this.bookmarkedByMe,
       fromConnection: fromConnection,
+      mediaImages: mediaImages,
+      videoDemo: videoDemo,
+      documentAttachment: documentAttachment,
     );
   }
 }

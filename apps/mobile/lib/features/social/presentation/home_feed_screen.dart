@@ -1,13 +1,19 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/glass_widgets.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../core/widgets/sprintx_logo.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../comm/application/comm_providers.dart';
 import '../../comm/presentation/notifications_screen.dart';
 import 'community_placeholder_screen.dart';
+import 'events_screen.dart';
+import 'hubs_screen.dart';
+import 'investors_screen.dart';
 
 class _TrendingStartup {
   const _TrendingStartup({
@@ -69,6 +75,19 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
   final Set<String> _followedIds = {};
   final PageController _carouselController = PageController();
   int _carouselIndex = 0;
+  int? _activeFourIIndex;
+
+  void _copyReferralLink(String username) {
+    final handle = username.trim().isEmpty ? 'sprintx_member' : username.trim();
+    final link = 'https://sprintx.app/invite?ref=$handle';
+    Clipboard.setData(ClipboardData(text: link));
+    if (ref.read(appSettingsProvider).hapticsEnabled) {
+      HapticFeedback.lightImpact();
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Referral link copied: $link')),
+    );
+  }
 
   @override
   void dispose() {
@@ -83,13 +102,6 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
     return 'Good evening';
   }
 
-  void _openEcosystemSheet(int tabIndex) {
-    ref.read(ecosystemProvider.notifier).selectTab(tabIndex);
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const CommunityPlaceholderScreen()),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(appSettingsProvider);
@@ -101,8 +113,9 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
     final primary = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
+      backgroundColor: isDark ? Colors.transparent : null,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 28),
+        padding: const EdgeInsets.only(bottom: 100),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -413,7 +426,9 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                       icon: Icons.monetization_on_rounded,
                       bgColor: isDark ? const Color(0xFF3B2409) : const Color(0xFFFFF4E6),
                       iconColor: const Color(0xFFF59E0B),
-                      onTap: () => widget.onOpenExplore?.call(exploreTab: 0, filter: 'Investments'),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const InvestorsScreen()),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -423,7 +438,9 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                       icon: Icons.apartment_rounded,
                       bgColor: isDark ? const Color(0xFF172554) : const Color(0xFFEEF2FF),
                       iconColor: const Color(0xFF4338CA),
-                      onTap: () => _openEcosystemSheet(0),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const HubsScreen()),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -433,7 +450,9 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                       icon: Icons.calendar_month_rounded,
                       bgColor: isDark ? const Color(0xFF3B122B) : const Color(0xFFFDF2F8),
                       iconColor: const Color(0xFFDB2777),
-                      onTap: () => _openEcosystemSheet(1),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const EventsScreen()),
+                      ),
                     ),
                   ),
                 ],
@@ -552,7 +571,134 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                 }).toList(),
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 22),
+            // 4i Path section moved directly below Trending in SprintX (with 3D gemstone icons + Refer link button)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '4i Path in SprintX',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Inspire · Innovate · Initiate · Impact',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: primary.withValues(alpha: 0.12),
+                      foregroundColor: primary,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      shape: const StadiumBorder(),
+                    ),
+                    onPressed: () => _copyReferralLink(draft.username),
+                    icon: const Icon(Icons.share_rounded, size: 16),
+                    label: const Text(
+                      'Refer',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: _homeFourIStages.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 0.96,
+                ),
+                itemBuilder: (context, i) {
+                  final stage = _homeFourIStages[i];
+                  final selected = _activeFourIIndex == i;
+                  return AnimatedScale(
+                    scale: selected ? 1.03 : 1.0,
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() => _activeFourIIndex = i);
+                        _showFourIStageSheet(context, stage, primary, draft.username);
+                      },
+                      child: GlassContainer(
+                        borderRadius: 20,
+                        blurSigma: 12,
+                        padding: const EdgeInsets.all(14),
+                        tintColor: isDark
+                            ? stage.glowColor.withValues(alpha: selected ? 0.22 : 0.12)
+                            : stage.lightBg.withValues(alpha: 0.85),
+                        borderColor: selected
+                            ? stage.accentColor
+                            : stage.accentColor.withValues(alpha: 0.28),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Container(
+                                  width: 58,
+                                  height: 58,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: RadialGradient(
+                                      colors: [
+                                        stage.glowColor.withValues(alpha: 0.42),
+                                        Colors.transparent,
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                Image.asset(
+                                  stage.assetPath,
+                                  width: 54,
+                                  height: 54,
+                                  fit: BoxFit.contain,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              '${stage.step} · ${stage.title}',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: stage.accentColor,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              stage.subtitle,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.3),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 22),
             // Jobs moved to Home screen bottom with themed cards & full startup job details
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -570,56 +716,7 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                     margin: const EdgeInsets.only(bottom: 12),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(18),
-                      onTap: () => showModalBottomSheet<void>(
-                        context: context,
-                        backgroundColor: Theme.of(context).colorScheme.surface,
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                        ),
-                        builder: (ctx) => Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                job.title,
-                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${job.company} · ${job.location}',
-                                style: Theme.of(ctx).textTheme.bodySmall,
-                              ),
-                              const SizedBox(height: 10),
-                              Wrap(
-                                spacing: 8,
-                                children: [
-                                  Chip(label: Text(job.jobType)),
-                                  Chip(label: Text(job.experience)),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Text(job.description, style: const TextStyle(height: 1.45)),
-                              const SizedBox(height: 18),
-                              ElevatedButton(
-                                onPressed: job.applied
-                                    ? null
-                                    : () {
-                                        ref.read(ecosystemProvider.notifier).applyJob(job.id);
-                                        Navigator.of(ctx).pop();
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(
-                                            content: Text('Applied to ${job.title} @ ${job.company}!'),
-                                          ),
-                                        );
-                                      },
-                                child: Text(job.applied ? 'Applied' : 'Apply Now'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      onTap: () => _showJobGlassDialog(context, job, primary),
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Column(
@@ -720,8 +817,287 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                 }).toList(),
               ),
             ),
+            const SizedBox(height: 28),
+            // Dedicated glassmorphic brand footer below Startup Jobs ("sprintxapp" in Pacifico Regular)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Lightweight ambient color glow behind the glass card
+                  Container(
+                    height: 110,
+                    margin: const EdgeInsets.symmetric(horizontal: 24),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(28),
+                      gradient: LinearGradient(
+                        colors: [
+                          primary.withValues(alpha: 0.22),
+                          SprintXGlassColors.magenta.withValues(alpha: 0.18),
+                          SprintXGlassColors.electricBlue.withValues(alpha: 0.20),
+                        ],
+                      ),
+                    ),
+                  ),
+                  GlassContainer(
+                    borderRadius: 24,
+                    blurSigma: 14,
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                    tintColor: isDark
+                        ? const Color(0xFF141426).withValues(alpha: 0.68)
+                        : Colors.white.withValues(alpha: 0.72),
+                    borderColor: isDark
+                        ? Colors.white.withValues(alpha: 0.18)
+                        : primary.withValues(alpha: 0.18),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Column(
+                        children: [
+                          ShaderMask(
+                            shaderCallback: (bounds) => LinearGradient(
+                              colors: isDark
+                                  ? const [
+                                      Color(0xFFC084FC),
+                                      Color(0xFF60A5FA),
+                                      Color(0xFFF472B6),
+                                    ]
+                                  : [
+                                      preset.heroStart,
+                                      primary,
+                                      SprintXGlassColors.magenta,
+                                    ],
+                            ).createShader(bounds),
+                            child: const Text(
+                              'sprintxapp',
+                              style: TextStyle(
+                                fontFamily: 'Pacifico',
+                                fontSize: 36,
+                                fontWeight: FontWeight.w400,
+                                letterSpacing: 0.5,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Inspire · Innovate · Initiate · Impact',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  letterSpacing: 0.9,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showJobGlassDialog(BuildContext context, EcosystemJob job, Color primary) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Job Details',
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (ctx, _, _) {
+        return BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+              child: Material(
+                color: Colors.transparent,
+                child: GlassContainer(
+                  borderRadius: 26,
+                  blurSigma: 14,
+                  tintColor: isDark
+                      ? const Color(0xFF10101E).withValues(alpha: 0.82)
+                      : Colors.white.withValues(alpha: 0.88),
+                  borderColor: isDark
+                      ? Colors.white.withValues(alpha: 0.22)
+                      : Colors.black.withValues(alpha: 0.10),
+                  padding: const EdgeInsets.all(22),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: primary.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Icon(Icons.work_outline_rounded, color: primary, size: 24),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    job.title,
+                                    style: const TextStyle(
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          'Posted by ${job.company}',
+                                          style: TextStyle(
+                                            color: primary,
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      const Icon(
+                                        Icons.verified_rounded,
+                                        size: 15,
+                                        color: Color(0xFF10B981),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () => Navigator.of(ctx).pop(),
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _JobDetailPill(
+                              icon: Icons.location_on_outlined,
+                              label: job.location,
+                              color: primary,
+                            ),
+                            _JobDetailPill(
+                              icon: Icons.schedule_rounded,
+                              label: job.jobType,
+                              color: const Color(0xFF059669),
+                            ),
+                            _JobDetailPill(
+                              icon: Icons.workspace_premium_outlined,
+                              label: job.experience,
+                              color: const Color(0xFFD97706),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Role Overview',
+                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          job.description,
+                          style: const TextStyle(fontSize: 13.5, height: 1.5),
+                        ),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'What You Will Work On',
+                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '• Collaborate directly with ${job.company} founding engineers & product leads.\n'
+                          '• Ship production milestones in weekly SprintX product cycles.\n'
+                          '• Competitive compensation + early-stage equity growth opportunity.',
+                          style: Theme.of(ctx).textTheme.bodySmall?.copyWith(height: 1.55),
+                        ),
+                        const SizedBox(height: 20),
+                        ElevatedButton(
+                          onPressed: job.applied
+                              ? null
+                              : () {
+                                  ref.read(ecosystemProvider.notifier).applyJob(job.id);
+                                  Navigator.of(ctx).pop();
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Applied to ${job.title} @ ${job.company}!'),
+                                    ),
+                                  );
+                                },
+                          child: Text(job.applied ? 'Applied' : 'Apply Now'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (_, anim, _, child) {
+        return FadeTransition(
+          opacity: anim,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.94, end: 1.0).animate(
+              CurvedAnimation(parent: anim, curve: Curves.easeOutCubic),
+            ),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _JobDetailPill extends StatelessWidget {
+  const _JobDetailPill({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color),
+          ),
+        ],
       ),
     );
   }
@@ -797,4 +1173,167 @@ class _QuickTile extends StatelessWidget {
       ),
     );
   }
+}
+
+class _HomeFourIStage {
+  const _HomeFourIStage({
+    required this.step,
+    required this.title,
+    required this.subtitle,
+    required this.assetPath,
+    required this.values,
+    required this.tagline,
+    required this.glowColor,
+    required this.accentColor,
+    required this.lightBg,
+  });
+
+  final String step;
+  final String title;
+  final String subtitle;
+  final String assetPath;
+  final List<String> values;
+  final String tagline;
+  final Color glowColor;
+  final Color accentColor;
+  final Color lightBg;
+}
+
+const List<_HomeFourIStage> _homeFourIStages = [
+  _HomeFourIStage(
+    step: '01',
+    title: 'Inspire',
+    subtitle: 'Imagination · Vision · Wisdom',
+    assetPath: 'assets/images/gem_amethyst.png',
+    values: ['Imagination', 'Vision', 'Wisdom', 'Possibility'],
+    tagline: 'A great idea begins with inspiration.',
+    glowColor: Color(0xFFEC4899),
+    accentColor: Color(0xFF9333EA),
+    lightBg: Color(0xFFF5F3FF),
+  ),
+  _HomeFourIStage(
+    step: '02',
+    title: 'Innovate',
+    subtitle: 'Creativity · Experimentation',
+    assetPath: 'assets/images/gem_amber.png',
+    values: ['Creativity', 'Original thinking', 'Experimentation', 'Transformation'],
+    tagline: 'Ideas become possibilities through innovation.',
+    glowColor: Color(0xFFF97316),
+    accentColor: Color(0xFFEA580C),
+    lightBg: Color(0xFFFFF7ED),
+  ),
+  _HomeFourIStage(
+    step: '03',
+    title: 'Initiate',
+    subtitle: 'Courage · Discipline · Action',
+    assetPath: 'assets/images/gem_quartz.png',
+    values: ['Courage', 'Discipline', 'Grounding', 'Determination'],
+    tagline: 'Every great vision needs someone willing to take the first step.',
+    glowColor: Color(0xFFF59E0B),
+    accentColor: Color(0xFF475569),
+    lightBg: Color(0xFFF1F5F9),
+  ),
+  _HomeFourIStage(
+    step: '04',
+    title: 'Impact',
+    subtitle: 'Prosperity · Growth · Value',
+    assetPath: 'assets/images/gem_emerald.png',
+    values: ['Prosperity', 'Growth', 'Relationships', 'Lasting value'],
+    tagline: 'Real success is measured by the impact we create.',
+    glowColor: Color(0xFF10B981),
+    accentColor: Color(0xFF059669),
+    lightBg: Color(0xFFECFDF5),
+  ),
+];
+
+void _showFourIStageSheet(
+  BuildContext context,
+  _HomeFourIStage stage,
+  Color primary,
+  String username,
+) {
+  final handle = username.trim().isEmpty ? 'sprintx_member' : username.trim();
+  final inviteLink = 'https://sprintx.app/invite?ref=$handle';
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+    ),
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Image.asset(stage.assetPath, width: 46, height: 46, fit: BoxFit.contain),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${stage.step} · ${stage.title.toUpperCase()}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: stage.accentColor,
+                        ),
+                      ),
+                      Text(
+                        stage.tagline,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: stage.values
+                  .map(
+                    (v) => Chip(
+                      label: Text(v, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    ),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: inviteLink));
+                      Navigator.of(ctx).pop();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Referral link copied: $inviteLink')),
+                      );
+                    },
+                    icon: const Icon(Icons.link_rounded, size: 18),
+                    label: const Text('Refer via Link'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(backgroundColor: primary),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Got it'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

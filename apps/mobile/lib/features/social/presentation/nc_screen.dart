@@ -21,6 +21,9 @@ class NcScreen extends ConsumerWidget {
         .toList();
 
     return Scaffold(
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? Colors.transparent
+          : null,
       appBar: AppBar(
         title: const Text('NC · Communities'),
         actions: [
