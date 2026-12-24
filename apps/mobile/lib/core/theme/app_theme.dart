@@ -93,13 +93,21 @@ abstract final class AppTheme {
         iconTheme: IconThemeData(color: textPrimary, size: 22),
       ),
       cardTheme: CardThemeData(
-        color: isDark ? surface.withValues(alpha: 0.76) : surface.withValues(alpha: 0.90),
-        elevation: 0,
+        color: isDark
+            ? surface.withValues(alpha: 0.36)
+            : Colors.white.withValues(alpha: 0.38),
+        elevation: 2,
+        shadowColor: isDark
+            ? Colors.black.withValues(alpha: 0.38)
+            : primary.withValues(alpha: 0.10),
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: borderColor),
+          side: BorderSide(
+            color: isDark ? Colors.white.withValues(alpha: 0.22) : Colors.white.withValues(alpha: 0.72),
+            width: 1.1,
+          ),
         ),
       ),
       dialogTheme: DialogThemeData(
@@ -118,7 +126,9 @@ abstract final class AppTheme {
       dividerTheme: DividerThemeData(color: borderColor, thickness: 1, space: 1),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: isDark ? Colors.white.withValues(alpha: 0.06) : surface,
+        fillColor: isDark
+            ? Colors.white.withValues(alpha: 0.08)
+            : Colors.white.withValues(alpha: 0.45),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
@@ -126,7 +136,9 @@ abstract final class AppTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: borderColor),
+          borderSide: BorderSide(
+            color: isDark ? Colors.white.withValues(alpha: 0.16) : Colors.white,
+          ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
@@ -136,7 +148,12 @@ abstract final class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(double.infinity, 48),
-          side: BorderSide(color: borderColor),
+          backgroundColor: isDark
+              ? Colors.white.withValues(alpha: 0.06)
+              : Colors.white.withValues(alpha: 0.65),
+          side: BorderSide(
+            color: isDark ? Colors.white.withValues(alpha: 0.22) : Colors.white,
+          ),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
         ),
@@ -145,7 +162,8 @@ abstract final class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: primary,
           foregroundColor: isDark ? Colors.black : Colors.white,
-          elevation: 0,
+          elevation: 5,
+          shadowColor: primary.withValues(alpha: 0.36),
           minimumSize: const Size(double.infinity, 50),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),

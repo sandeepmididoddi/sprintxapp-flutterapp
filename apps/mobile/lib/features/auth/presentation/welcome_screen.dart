@@ -15,6 +15,7 @@ class WelcomeScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: SprintXGlassColors.obsidian,
       body: MeshGradientBackdrop(
+        forceDark: true,
         child: Stack(
           fit: StackFit.expand,
           children: [

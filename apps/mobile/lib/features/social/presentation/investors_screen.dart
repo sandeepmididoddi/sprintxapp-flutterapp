@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/glass_widgets.dart';
 import 'user_profile_sheet.dart';
 
 class _InvestorProfile {
@@ -124,8 +125,9 @@ class _InvestorsScreenState extends State<InvestorsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Nearby Interested Investors')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      body: MeshGradientBackdrop(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
           TextField(
             onChanged: (v) => setState(() => _query = v),
@@ -266,6 +268,7 @@ class _InvestorsScreenState extends State<InvestorsScreen> {
                 ),
               ),
         ],
+      ),
       ),
     );
   }

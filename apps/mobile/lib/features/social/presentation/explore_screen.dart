@@ -57,9 +57,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: Theme.of(context).brightness == Brightness.dark
-          ? Colors.transparent
-          : null,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Column(
             children: [

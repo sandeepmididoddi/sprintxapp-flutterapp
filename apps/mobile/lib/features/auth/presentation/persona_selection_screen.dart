@@ -103,6 +103,7 @@ class _PersonaSelectionScreenState extends ConsumerState<PersonaSelectionScreen>
     return Scaffold(
       backgroundColor: SprintXGlassColors.obsidian,
       body: MeshGradientBackdrop(
+        forceDark: true,
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),

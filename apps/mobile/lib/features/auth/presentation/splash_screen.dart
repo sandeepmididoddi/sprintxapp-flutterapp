@@ -38,6 +38,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     return Scaffold(
       backgroundColor: SprintXGlassColors.obsidian,
       body: MeshGradientBackdrop(
+        forceDark: true,
         child: Stack(
           fit: StackFit.expand,
           children: [

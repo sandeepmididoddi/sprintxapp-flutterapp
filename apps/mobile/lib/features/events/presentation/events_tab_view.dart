@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/glass_widgets.dart';
 
 const Color _kEventBlue = Color(0xFF1B4FE0);
 const Color _kConfirmGreen = Color(0xFF22C96B);
@@ -331,41 +332,54 @@ class _RazorpayCheckoutPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Checkout via Razorpay')),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Checkout via Razorpay',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                event.pricePaise == 0
-                    ? 'Free registration — instant opaque QR ticket issued by backend.'
-                    : 'Cards, UPI (PhonePe / GPay / Paytm), and Net Banking are handled securely '
-                        'inside Razorpay Checkout. SprintX never stores card numbers or CVV.',
-                style: const TextStyle(fontSize: 14, color: AppColors.textSecondary, height: 1.5),
-              ),
-              const SizedBox(height: 24),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      body: MeshGradientBackdrop(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GlassContainer(
+                  borderRadius: 22,
+                  blurSigma: 14,
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Total Payment', style: TextStyle(fontWeight: FontWeight.w700)),
+                      const Text(
+                        'Checkout via Razorpay',
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 10),
                       Text(
-                        event.formattedPrice,
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                        event.pricePaise == 0
+                            ? 'Free registration — instant opaque QR ticket issued by backend.'
+                            : 'Cards, UPI (PhonePe / GPay / Paytm), and Net Banking are handled securely '
+                                'inside Razorpay Checkout. SprintX never stores card numbers or CVV.',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppColors.textSecondary,
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Total Payment',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            event.formattedPrice,
+                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-              ),
-              const Spacer(),
+                const Spacer(),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: _kEventBlue),
                 onPressed: () {
@@ -382,6 +396,7 @@ class _RazorpayCheckoutPage extends StatelessWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
     );
@@ -406,57 +421,68 @@ class _TicketConfirmationPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Ticket Confirmed')),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              const Spacer(),
-              const CircleAvatar(
-                radius: 34,
-                backgroundColor: _kConfirmGreen,
-                child: Icon(Icons.check_rounded, color: Colors.white, size: 40),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Your Booking is confirmed',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                event.title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 22),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  border: Border.all(color: AppColors.border),
-                  borderRadius: BorderRadius.circular(18),
+      body: MeshGradientBackdrop(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                const Spacer(),
+                GlassContainer(
+                  borderRadius: 24,
+                  blurSigma: 14,
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    children: [
+                      const CircleAvatar(
+                        radius: 34,
+                        backgroundColor: _kConfirmGreen,
+                        child: Icon(Icons.check_rounded, color: Colors.white, size: 40),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Your Booking is confirmed',
+                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        event.title,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppColors.textSecondary),
+                      ),
+                      const SizedBox(height: 20),
+                      Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: AppColors.border),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: const Column(
+                          children: [
+                            Icon(Icons.qr_code_2_rounded, size: 112, color: AppColors.textPrimary),
+                            SizedBox(height: 8),
+                            Text(
+                              'Opaque token: spx_tkt_preview_only',
+                              style: TextStyle(fontSize: 12, fontFamily: 'monospace'),
+                            ),
+                            Text(
+                              'Zero PII or payment info inside QR payload',
+                              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                child: const Column(
-                  children: [
-                    Icon(Icons.qr_code_2_rounded, size: 120, color: AppColors.textPrimary),
-                    SizedBox(height: 8),
-                    Text(
-                      'Opaque token: spx_tkt_preview_only',
-                      style: TextStyle(fontSize: 12, fontFamily: 'monospace'),
-                    ),
-                    Text(
-                      'Zero PII or payment info inside QR payload',
-                      style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                    ),
-                  ],
+                const Spacer(),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: _kEventBlue),
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Done'),
                 ),
-              ),
-              const Spacer(),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: _kEventBlue),
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Done'),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

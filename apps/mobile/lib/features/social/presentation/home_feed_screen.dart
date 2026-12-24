@@ -113,7 +113,7 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
     final primary = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
-      backgroundColor: isDark ? Colors.transparent : null,
+      backgroundColor: Colors.transparent,
       body: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 100),
         child: Column(

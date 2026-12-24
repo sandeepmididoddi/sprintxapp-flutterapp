@@ -56,7 +56,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
 
     return Scaffold(
       extendBody: true,
-      body: isDark ? MeshGradientBackdrop(child: bodyContent) : bodyContent,
+      body: MeshGradientBackdrop(child: bodyContent),
       bottomNavigationBar: SafeArea(
         top: false,
         child: GlassContainer(

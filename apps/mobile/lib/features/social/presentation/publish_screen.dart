@@ -233,10 +233,9 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
     final draft = ref.watch(onboardingDraftProvider);
     final firstName = draft.firstName.isEmpty ? 'Sandeep' : draft.firstName;
     final primary = Theme.of(context).colorScheme.primary;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? Colors.transparent : null,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: ListView.builder(
           controller: _scrollController,
@@ -271,11 +270,8 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
                   const SizedBox(height: 14),
                   GlassContainer(
                     borderRadius: 22,
-                    blurSigma: 12,
+                    blurSigma: 14,
                     padding: const EdgeInsets.all(16),
-                    tintColor: isDark
-                        ? const Color(0xFF141422).withValues(alpha: 0.72)
-                        : Colors.white.withValues(alpha: 0.88),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -559,17 +555,13 @@ class _InlineThreadCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: GlassContainer(
         borderRadius: 22,
-        blurSigma: 10,
+        blurSigma: 14,
         padding: const EdgeInsets.all(16),
-        tintColor: isDark
-            ? const Color(0xFF141422).withValues(alpha: 0.68)
-            : Colors.white.withValues(alpha: 0.90),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

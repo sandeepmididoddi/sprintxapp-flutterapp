@@ -46,12 +46,12 @@ class GlassContainer extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final fill = tintColor ??
         (isDark
-            ? const Color(0xFF141422).withValues(alpha: 0.58)
-            : Colors.white.withValues(alpha: 0.72));
+            ? const Color(0xFF141428).withValues(alpha: 0.34)
+            : Colors.white.withValues(alpha: 0.28));
     final border = borderColor ??
         (isDark
-            ? Colors.white.withValues(alpha: 0.14)
-            : Colors.black.withValues(alpha: 0.08));
+            ? Colors.white.withValues(alpha: 0.24)
+            : Colors.white.withValues(alpha: 0.75));
 
     return Container(
       margin: margin,
@@ -60,22 +60,30 @@ class GlassContainer extends StatelessWidget {
         boxShadow: boxShadow ??
             [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.08),
-                blurRadius: 20,
+                color: isDark
+                    ? Colors.black.withValues(alpha: 0.42)
+                    : SprintXGlassColors.sprintXPurple.withValues(alpha: 0.10),
+                blurRadius: 22,
                 offset: const Offset(0, 8),
               ),
+              if (!isDark)
+                BoxShadow(
+                  color: Colors.white.withValues(alpha: 0.55),
+                  blurRadius: 10,
+                  offset: const Offset(-3, -3),
+                ),
             ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+          filter: ImageFilter.blur(sigmaX: blurSigma + 4, sigmaY: blurSigma + 4),
           child: Container(
             padding: padding,
             decoration: BoxDecoration(
               color: fill,
               borderRadius: BorderRadius.circular(borderRadius),
-              border: Border.all(color: border, width: 1),
+              border: Border.all(color: border, width: 1.2),
             ),
             child: child,
           ),
@@ -149,44 +157,62 @@ class NeumorphicPillButton extends StatelessWidget {
   }
 }
 
-/// Deep `#050508` obsidian background with subtle ambient mesh glows.
+/// Adaptive ambient mesh gradient backdrop:
+/// - Dark Mode: `#050508` obsidian with deep-purple, electric-blue & magenta glows.
+/// - Light Mode: crisp `#FFFFFF` base with soft pastel lavender, cyan & rose-pink glows
+///   so `GlassContainer` cards visibly refract & frost over the canvas.
 class MeshGradientBackdrop extends StatelessWidget {
-  const MeshGradientBackdrop({super.key, required this.child});
+  const MeshGradientBackdrop({
+    super.key,
+    required this.child,
+    this.forceDark = false,
+  });
 
   final Widget child;
+  final bool forceDark;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = forceDark || Theme.of(context).brightness == Brightness.dark;
     return DecoratedBox(
-      decoration: const BoxDecoration(color: SprintXGlassColors.obsidian),
+      decoration: BoxDecoration(
+        gradient: isDark
+            ? const LinearGradient(
+                colors: [Color(0xFF050508), Color(0xFF120C2B), Color(0xFF050508)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : const LinearGradient(
+                colors: [Color(0xFFE0E7FF), Color(0xFFEDE9FE), Color(0xFFCFFAFE)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+      ),
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Subtle deep purple top-left glow
           Positioned(
-            top: -110,
-            left: -90,
+            top: -80,
+            left: -60,
             child: _AmbientGlow(
-              size: 320,
-              color: SprintXGlassColors.sprintXPurple.withValues(alpha: 0.22),
+              size: 360,
+              color: SprintXGlassColors.sprintXPurple.withValues(alpha: isDark ? 0.34 : 0.36),
             ),
           ),
-          // Subtle magenta center glow behind hero gem
           Positioned(
-            top: 150,
+            top: 170,
             right: -60,
             child: _AmbientGlow(
-              size: 290,
-              color: SprintXGlassColors.magenta.withValues(alpha: 0.16),
+              size: 330,
+              color: SprintXGlassColors.magenta.withValues(alpha: isDark ? 0.28 : 0.28),
             ),
           ),
-          // Subtle electric blue bottom-left glow
           Positioned(
-            bottom: -90,
-            left: -40,
+            bottom: -70,
+            left: -20,
             child: _AmbientGlow(
-              size: 260,
-              color: SprintXGlassColors.electricBlue.withValues(alpha: 0.14),
+              size: 310,
+              color: SprintXGlassColors.electricBlue.withValues(alpha: isDark ? 0.26 : 0.28),
             ),
           ),
           child,
