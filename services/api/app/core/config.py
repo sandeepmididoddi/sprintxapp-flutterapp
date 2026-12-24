@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     firebase_credentials_path: str = ""
     firebase_check_revoked: bool = False
 
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""
+
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:3001"]
 
     @field_validator("cors_origins", mode="before")

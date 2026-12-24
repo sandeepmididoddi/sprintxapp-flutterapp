@@ -43,10 +43,10 @@ Authoritative screen-first inventory tying every approved Figma mockup to its Sp
 | `SOC-MOB-007` | `screen_03` (`Pro Max - 53..56`) | Other User Profile (Phase 3) | `Bio`, `Passion` chips, `Community`, `Portfolio` / Investments | `PLANNED` |
 | `COM-MOB-001` | `screen_04` (`Pro Max - 16..18`) | Notifications (Phase 4) | `All`, `Mentions`, `Replies` tabs, Accept/Decline, file chip, swipe-to-archive | `IMPLEMENTED` (sample state) |
 | `COM-MOB-002` | Direct Chat (Phase 4) | Messages (Phase 4) | Durable conversation list, composer, delivery checkmarks | `IMPLEMENTED` (sample state) |
-| `ECO-MOB-001` | `screen_06`, `screen_09` (`Pro Max - 26, 45`) | Communities (Phase 5) | Story row, Search, `Feed` / `Events` tabs, `Request Join` cards | `PLANNED` |
-| `EVT-MOB-001` | `screen_09` (`Pro Max - 27, 30, 32, 33`) | Events & Map (Phase 6) | Upcoming events, invite promo, MapLibre discovery view, Event Details, Share sheet | `PLANNED` |
-| `PAY-MOB-001` | `screen_10` (`Pro Max - 34..38`) | Checkout (Phase 6) | Payment method & processing states → booking confirmed *(must use Razorpay SDK checkout; never collect raw card numbers/CVV in app)* | `PLANNED` |
-| `TKT-MOB-001` | `screen_11` (`Pro Max - 39`) | QR Ticket (Phase 6) | `My Events & Bookings`, opaque QR code, event metadata, upcoming events | `PLANNED` |
+| `ECO-MOB-001` | `screen_06`, `screen_09` (`Pro Max - 26, 45`) | Communities / Ecosystem (Phase 5) | Search, `Communities` (`+ Request Join`), `Jobs` (`Apply`), `Hubs` | `IMPLEMENTED` (sample state) |
+| `EVT-MOB-001` | `screen_09` (`Pro Max - 27, 30, 32, 33`) | Events (Phase 6) | Upcoming events, invite promo, Event Details sheet *(MapLibre provider pending)* | `IMPLEMENTED` (preview) |
+| `PAY-MOB-001` | `screen_10` (`Pro Max - 34..38`) | Checkout (Phase 6) | Razorpay SDK checkout handoff (zero raw card/CVV inputs in app) → booking confirmed | `IMPLEMENTED` (preview) |
+| `TKT-MOB-001` | `screen_11` (`Pro Max - 39`) | QR Ticket (Phase 6) | Opaque QR ticket confirmation (`spx_tkt_...`, zero PII/payment data) | `IMPLEMENTED` (preview) |
 
 ## Foundation Shells (Phase 1)
 

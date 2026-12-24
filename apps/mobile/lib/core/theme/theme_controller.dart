@@ -1,0 +1,153 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// Three core selectable SprintX theme presets derived from the user's color plates.
+enum SprintXThemePreset {
+  signature(
+    label: 'SprintX Signature',
+    subtitle: 'Our core brand look (Indigo + Violet)',
+    heroStart: Color(0xFF281096),
+    heroEnd: Color(0xFF6B42F6),
+    lightPrimary: Color(0xFF4F1CEB),
+    lightSecondary: Color(0xFF1B4FE0),
+    lightCanvas: Color(0xFFFFFFFF),
+    lightSurface: Color(0xFFFFFFFF),
+    darkPrimary: Color(0xFF818CF8),
+    darkSecondary: Color(0xFF4F7DFF),
+    darkCanvas: Color(0xFF090D16),
+    darkSurface: Color(0xFF111827),
+  ),
+  emerald(
+    label: 'Emerald Growth',
+    subtitle: 'Calm, premium & growth-focused (Emerald + Teal)',
+    heroStart: Color(0xFF064E3B),
+    heroEnd: Color(0xFF0F766E),
+    lightPrimary: Color(0xFF059669),
+    lightSecondary: Color(0xFF0F766E),
+    lightCanvas: Color(0xFFF4FBF8),
+    lightSurface: Color(0xFFFFFFFF),
+    darkPrimary: Color(0xFF34D399),
+    darkSecondary: Color(0xFF2DD4BF),
+    darkCanvas: Color(0xFF071310),
+    darkSurface: Color(0xFF0F201B),
+  ),
+  aurora(
+    label: 'Aurora Electric',
+    subtitle: 'Vibrant and creative (Cyan + Magenta)',
+    heroStart: Color(0xFF312E81),
+    heroEnd: Color(0xFF9333EA),
+    lightPrimary: Color(0xFF6366F1),
+    lightSecondary: Color(0xFFEC4899),
+    lightCanvas: Color(0xFFF5F3FF),
+    lightSurface: Color(0xFFFFFFFF),
+    darkPrimary: Color(0xFF22D3EE),
+    darkSecondary: Color(0xFFF472B6),
+    darkCanvas: Color(0xFF0B0914),
+    darkSurface: Color(0xFF151226),
+  );
+
+  const SprintXThemePreset({
+    required this.label,
+    required this.subtitle,
+    required this.heroStart,
+    required this.heroEnd,
+    required this.lightPrimary,
+    required this.lightSecondary,
+    required this.lightCanvas,
+    required this.lightSurface,
+    required this.darkPrimary,
+    required this.darkSecondary,
+    required this.darkCanvas,
+    required this.darkSurface,
+  });
+
+  final String label;
+  final String subtitle;
+  final Color heroStart;
+  final Color heroEnd;
+  final Color lightPrimary;
+  final Color lightSecondary;
+  final Color lightCanvas;
+  final Color lightSurface;
+  final Color darkPrimary;
+  final Color darkSecondary;
+  final Color darkCanvas;
+  final Color darkSurface;
+}
+
+enum SprintXFontPairing {
+  jakartaInter('Plus Jakarta Sans + Inter', 'Sharp modern startup feel'),
+  manropeInter('Manrope + Inter', 'Geometric & crisp numbers'),
+  spaceDm('Space Grotesk + DM Sans', 'Bold tech / AI / robotics vibe');
+
+  const SprintXFontPairing(this.label, this.description);
+  final String label;
+  final String description;
+}
+
+class AppSettingsState {
+  const AppSettingsState({
+    this.themeMode = ThemeMode.light,
+    this.preset = SprintXThemePreset.signature,
+    this.fontPairing = SprintXFontPairing.jakartaInter,
+    this.textScale = 1.0,
+    this.hapticsEnabled = true,
+    this.pushNotifications = true,
+    this.emailNotifications = true,
+    this.mentionsReplies = true,
+    this.publicProfile = true,
+  });
+
+  final ThemeMode themeMode;
+  final SprintXThemePreset preset;
+  final SprintXFontPairing fontPairing;
+  final double textScale;
+  final bool hapticsEnabled;
+  final bool pushNotifications;
+  final bool emailNotifications;
+  final bool mentionsReplies;
+  final bool publicProfile;
+
+  AppSettingsState copyWith({
+    ThemeMode? themeMode,
+    SprintXThemePreset? preset,
+    SprintXFontPairing? fontPairing,
+    double? textScale,
+    bool? hapticsEnabled,
+    bool? pushNotifications,
+    bool? emailNotifications,
+    bool? mentionsReplies,
+    bool? publicProfile,
+  }) {
+    return AppSettingsState(
+      themeMode: themeMode ?? this.themeMode,
+      preset: preset ?? this.preset,
+      fontPairing: fontPairing ?? this.fontPairing,
+      textScale: textScale ?? this.textScale,
+      hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+      pushNotifications: pushNotifications ?? this.pushNotifications,
+      emailNotifications: emailNotifications ?? this.emailNotifications,
+      mentionsReplies: mentionsReplies ?? this.mentionsReplies,
+      publicProfile: publicProfile ?? this.publicProfile,
+    );
+  }
+}
+
+class AppSettingsNotifier extends Notifier<AppSettingsState> {
+  @override
+  AppSettingsState build() => const AppSettingsState();
+
+  void setThemeMode(ThemeMode mode) => state = state.copyWith(themeMode: mode);
+  void setPreset(SprintXThemePreset preset) => state = state.copyWith(preset: preset);
+  void setFontPairing(SprintXFontPairing pairing) => state = state.copyWith(fontPairing: pairing);
+  void setTextScale(double scale) => state = state.copyWith(textScale: scale);
+  void toggleHaptics(bool v) => state = state.copyWith(hapticsEnabled: v);
+  void togglePush(bool v) => state = state.copyWith(pushNotifications: v);
+  void toggleEmail(bool v) => state = state.copyWith(emailNotifications: v);
+  void toggleMentions(bool v) => state = state.copyWith(mentionsReplies: v);
+  void togglePublicProfile(bool v) => state = state.copyWith(publicProfile: v);
+}
+
+final appSettingsProvider = NotifierProvider<AppSettingsNotifier, AppSettingsState>(
+  AppSettingsNotifier.new,
+);

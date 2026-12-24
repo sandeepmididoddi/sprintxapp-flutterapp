@@ -1,75 +1,138 @@
 import 'package:flutter/material.dart';
 
-/// SprintX design tokens extracted from approved Figma mockups.
+import 'theme_controller.dart';
+
+/// Shared SprintX color tokens & dynamic Light/Dark theme builder for all 3 presets.
 abstract final class AppColors {
   static const Color primaryBlue = Color(0xFF1B4FE0);
   static const Color brightBlue = Color(0xFF2557F6);
-  static const Color accentViolet = Color(0xFF8B1FF5);
+  static const Color accentViolet = Color(0xFF7C3AED);
   static const Color accentPink = Color(0xFFD96BD9);
-  static const Color accentGreen = Color(0xFF22C96B);
+  static const Color accentGreen = Color(0xFF10B981);
   static const Color mintEnd = Color(0xFF6EE7B7);
-  static const Color lavenderWash = Color(0xFFEDE9FE);
-  static const Color profileCyan = Color(0xFF6AF3FF);
+  static const Color lavenderWash = Color(0xFFF3F0FF);
+  static const Color profileCyan = Color(0xFF67E8F9);
   static const Color darkNav = Color(0xFF0B0F1A);
+  static const Color canvas = Color(0xFFFAFAFA);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color border = Color(0xFFE2E8F0);
+  static const Color surfaceSubtle = Color(0xFFF3F4F6);
+  static const Color border = Color(0xFFE5E7EB);
+  static const Color hairline = Color(0x14000000);
   static const Color textPrimary = Color(0xFF0F172A);
   static const Color textSecondary = Color(0xFF64748B);
+  static const Color textMuted = Color(0xFF9CA3AF);
 }
 
 abstract final class AppTheme {
-  static ThemeData light() {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.primaryBlue,
-      primary: AppColors.primaryBlue,
-      secondary: AppColors.accentViolet,
-      brightness: Brightness.light,
+  static TextTheme _textTheme(Color primary, Color secondary) {
+    return TextTheme(
+      headlineSmall: TextStyle(
+        fontSize: 22,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.6,
+        height: 1.2,
+        color: primary,
+      ),
+      titleLarge: TextStyle(
+        fontSize: 19,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.4,
+        height: 1.25,
+        color: primary,
+      ),
+      titleMedium: TextStyle(
+        fontSize: 15.5,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.25,
+        height: 1.3,
+        color: primary,
+      ),
+      bodyLarge: TextStyle(fontSize: 15, height: 1.5, color: primary),
+      bodyMedium: TextStyle(fontSize: 13.5, height: 1.45, color: primary),
+      bodySmall: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: secondary),
+      labelLarge: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: primary),
     );
+  }
+
+  static ThemeData build(
+    SprintXThemePreset preset, {
+    required Brightness brightness,
+  }) {
+    final isDark = brightness == Brightness.dark;
+    final primary = isDark ? preset.darkPrimary : preset.lightPrimary;
+    final secondary = isDark ? preset.darkSecondary : preset.lightSecondary;
+    final canvas = isDark ? preset.darkCanvas : preset.lightCanvas;
+    final surface = isDark ? preset.darkSurface : preset.lightSurface;
+    final textPrimary = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final borderColor = isDark ? const Color(0x22FFFFFF) : const Color(0x14000000);
+
     return ThemeData(
       useMaterial3: true,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: AppColors.surface,
-      appBarTheme: const AppBarTheme(
+      brightness: brightness,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: primary,
+        primary: primary,
+        secondary: secondary,
+        surface: surface,
+        brightness: brightness,
+      ),
+      scaffoldBackgroundColor: canvas,
+      textTheme: _textTheme(textPrimary, textSecondary),
+      appBarTheme: AppBarTheme(
         centerTitle: false,
         backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        titleTextStyle: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
+          color: textPrimary,
+        ),
+        iconTheme: IconThemeData(color: textPrimary, size: 22),
       ),
+      cardTheme: CardThemeData(
+        color: surface,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: borderColor),
+        ),
+      ),
+      dividerTheme: DividerThemeData(color: borderColor, thickness: 1, space: 1),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
+        fillColor: surface,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: borderColor),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: borderColor),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.primaryBlue, width: 1.5),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: primary, width: 1.5),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryBlue,
-          foregroundColor: Colors.white,
+          backgroundColor: primary,
+          foregroundColor: isDark ? Colors.black : Colors.white,
+          elevation: 0,
           minimumSize: const Size(double.infinity, 48),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
         ),
       ),
     );
   }
 
-  static ThemeData dark() {
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.primaryBlue,
-        brightness: Brightness.dark,
-      ),
-    );
-  }
+  static ThemeData light() => build(SprintXThemePreset.signature, brightness: Brightness.light);
+  static ThemeData dark() => build(SprintXThemePreset.signature, brightness: Brightness.dark);
 }

@@ -10,27 +10,48 @@ const List<String> kFeedFilterChips = [
   'Entrepreneur',
 ];
 
+const List<String> kAvailableLocations = [
+  'Hyderabad, India',
+  'Bengaluru, India',
+  'Mumbai, India',
+  'Delhi NCR, India',
+  'Global',
+];
+
 class SocialFeedState {
   const SocialFeedState({
     required this.articles,
     required this.profiles,
     required this.sprints,
+    this.commentsByArticle = const {},
     this.selectedFilter = 'All',
     this.selectedHomeTab = 0,
     this.searchQuery = '',
+    this.feedSearchQuery = '',
+    this.selectedLocation = 'Hyderabad, India',
   });
 
   final List<ArticleItem> articles;
   final List<EcosystemProfile> profiles;
   final List<SprintItem> sprints;
+  final Map<String, List<String>> commentsByArticle;
   final String selectedFilter;
   final int selectedHomeTab;
   final String searchQuery;
+  final String feedSearchQuery;
+  final String selectedLocation;
 
   List<ArticleItem> get filteredArticles {
+    final q = feedSearchQuery.trim().toLowerCase();
     return articles.where((item) {
       if (selectedHomeTab == 1 && !item.fromConnection) return false;
       if (selectedFilter != 'All' && item.category != selectedFilter) return false;
+      if (q.isNotEmpty) {
+        final matchTitle = item.title.toLowerCase().contains(q);
+        final matchBody = item.body.toLowerCase().contains(q);
+        final matchAuthor = item.authorName.toLowerCase().contains(q);
+        if (!matchTitle && !matchBody && !matchAuthor) return false;
+      }
       return true;
     }).toList();
   }
@@ -39,17 +60,23 @@ class SocialFeedState {
     List<ArticleItem>? articles,
     List<EcosystemProfile>? profiles,
     List<SprintItem>? sprints,
+    Map<String, List<String>>? commentsByArticle,
     String? selectedFilter,
     int? selectedHomeTab,
     String? searchQuery,
+    String? feedSearchQuery,
+    String? selectedLocation,
   }) {
     return SocialFeedState(
       articles: articles ?? this.articles,
       profiles: profiles ?? this.profiles,
       sprints: sprints ?? this.sprints,
+      commentsByArticle: commentsByArticle ?? this.commentsByArticle,
       selectedFilter: selectedFilter ?? this.selectedFilter,
       selectedHomeTab: selectedHomeTab ?? this.selectedHomeTab,
       searchQuery: searchQuery ?? this.searchQuery,
+      feedSearchQuery: feedSearchQuery ?? this.feedSearchQuery,
+      selectedLocation: selectedLocation ?? this.selectedLocation,
     );
   }
 }
@@ -154,20 +181,21 @@ class SocialFeedNotifier extends Notifier<SocialFeedState> {
       articles: _initialArticles,
       profiles: _initialProfiles,
       sprints: _initialSprints,
+      commentsByArticle: {
+        'art-1': ['James Ronald: Great overview of the robotics wave!'],
+      },
     );
   }
 
-  void setFilter(String chip) {
-    state = state.copyWith(selectedFilter: chip);
-  }
+  void setFilter(String chip) => state = state.copyWith(selectedFilter: chip);
 
-  void setHomeTab(int index) {
-    state = state.copyWith(selectedHomeTab: index);
-  }
+  void setHomeTab(int index) => state = state.copyWith(selectedHomeTab: index);
 
-  void setSearchQuery(String query) {
-    state = state.copyWith(searchQuery: query);
-  }
+  void setSearchQuery(String query) => state = state.copyWith(searchQuery: query);
+
+  void setFeedSearchQuery(String query) => state = state.copyWith(feedSearchQuery: query);
+
+  void setLocation(String location) => state = state.copyWith(selectedLocation: location);
 
   void toggleLike(String articleId) {
     state = state.copyWith(
@@ -188,6 +216,16 @@ class SocialFeedNotifier extends Notifier<SocialFeedState> {
           .map((a) => a.id == articleId ? a.copyWith(bookmarkedByMe: !a.bookmarkedByMe) : a)
           .toList(),
     );
+  }
+
+  void addComment(String articleId, String author, String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    final nextMap = Map<String, List<String>>.from(state.commentsByArticle);
+    final existing = List<String>.from(nextMap[articleId] ?? const []);
+    existing.add('$author: $trimmed');
+    nextMap[articleId] = existing;
+    state = state.copyWith(commentsByArticle: nextMap);
   }
 
   void publishPost({
@@ -211,10 +249,22 @@ class SocialFeedNotifier extends Notifier<SocialFeedState> {
     state = state.copyWith(articles: [post, ...state.articles]);
   }
 
+  void addSprint(SprintItem sprint) {
+    state = state.copyWith(sprints: [sprint, ...state.sprints]);
+  }
+
   void toggleFollowProfile(String profileId) {
     state = state.copyWith(
       profiles: state.profiles
           .map((p) => p.id == profileId ? p.copyWith(isFollowing: !p.isFollowing) : p)
+          .toList(),
+    );
+  }
+
+  void toggleConnectProfile(String profileId) {
+    state = state.copyWith(
+      profiles: state.profiles
+          .map((p) => p.id == profileId ? p.copyWith(isConnection: !p.isConnection) : p)
           .toList(),
     );
   }

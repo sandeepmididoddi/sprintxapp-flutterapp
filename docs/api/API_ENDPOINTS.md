@@ -30,14 +30,19 @@ Tracks SprintX REST API endpoints and WebSocket endpoints by module, authenticat
 | `services/api` | `POST /api/v1/messages/{id}/receipt` | Bearer (member-only) | Upsert `DELIVERED`/`READ` receipt | `IMPLEMENTED` |
 | `services/api` | `GET /api/v1/notifications?tab=`, `POST /api/v1/notifications/{id}/{read,archive}` | Bearer (owner-only) | `all`/`mentions`/`replies` inbox, read & archive | `IMPLEMENTED` |
 | `services/api` | `POST /api/v1/devices/token` | Bearer | Register FCM device token (`android`/`ios`/`web`) | `IMPLEMENTED` |
+| `services/api` | `GET/POST /api/v1/communities`, `/join`, `/members/{uid}/approve` | Bearer (owner approve) | Communities & join-request approval | `IMPLEMENTED` |
+| `services/api` | `GET/POST /api/v1/jobs`, `POST /api/v1/jobs/{id}/apply` | Bearer | Jobs & idempotent applications | `IMPLEMENTED` |
+| `services/api` | `GET/POST /api/v1/mentorship/requests`, `/{id}/respond` | Bearer (mentor respond) | Mentorship request lifecycle | `IMPLEMENTED` |
+| `services/api` | `GET/POST /api/v1/hubs` | Bearer | Universities, accelerators & innovation hubs | `IMPLEMENTED` |
+| `services/api` | `GET/POST /api/v1/events`, `POST /api/v1/events/{id}/bookings` | Bearer (`Idempotency-Key`) | Event discovery & integer-paise bookings | `IMPLEMENTED` |
+| `services/api` | `POST /api/v1/payments/razorpay/verify`, `POST /api/v1/webhooks/razorpay` | Bearer / HMAC Webhook | Signature check & event-ID deduplication | `IMPLEMENTED` |
+| `services/api` | `POST /api/v1/tickets/check-in`, `POST /api/v1/bookings/{id}/refund` | Organizer / Owner | Atomic one-time QR check-in & refund transition | `IMPLEMENTED` |
 | `services/realtime` | `GET /health`, `WS /ws/chat/{conversation_id}` | Public (token/membership hardening in prod) | Health, ping/pong heartbeat & room broadcast | `IMPLEMENTED` |
 
 ## Planned Endpoint Groups (Future Phases — Exact Schemas TBD per Phase)
 
 | Module | Representative Capabilities | Auth | Phase | Status |
 |---|---|---|---|---|
-| `ecosystem` | Communities, projects, jobs, mentorship, investors, hubs | Bearer / Role | Phase 5 | `PLANNED` |
-| `events` / `payments` / `tickets` | Event discovery, booking reservation, Razorpay order/verify/webhook, QR check-in | Bearer / HMAC Webhook / Organizer | Phase 6 | `PLANNED` |
 | `admin` | Moderation queue, user role management, audit logs, broadcasts | Admin / Moderator RBAC | Phase 2–6 | `PLANNED` |
 
 ## Razorpay Payment & QR Ticket Sequence (Reference)

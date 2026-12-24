@@ -44,6 +44,29 @@ Tracks every PostgreSQL table's purpose, columns, types, constraints, sensitivit
 | `device_tokens` | `id` (`UUID`) | `user_id`, `platform`, `token` (`UNIQUE`) | Security / PII | `IMPLEMENTED` |
 | `outbox_events` | `id` (`UUID`) | `event_type`, `payload_json`, `status`, `attempts`, `created_at`, `published_at` | Internal | `IMPLEMENTED` |
 
+## Phase 5 Schema (`0004_phase5_ecosystem`) — `IMPLEMENTED`
+
+| Table | Primary Key | Key Columns & Constraints | Sensitivity | Status |
+|---|---|---|---|---|
+| `communities` | `id` (`UUID`) | `owner_user_id`, `name`, `slug` (`UNIQUE`), `category`, `members_count` | Public selective | `IMPLEMENTED` |
+| `community_members` | `id` (`UUID`) | `community_id`, `user_id`, `role`, `status`, `UNIQUE(community_id, user_id)` | Internal | `IMPLEMENTED` |
+| `jobs` | `id` (`UUID`) | `poster_user_id`, `startup_id`, `title`, `company_name`, `location`, `job_type`, `is_active` | Public selective | `IMPLEMENTED` |
+| `job_applications` | `id` (`UUID`) | `job_id`, `applicant_user_id`, `note`, `status`, `UNIQUE(job_id, applicant_user_id)` | PII | `IMPLEMENTED` |
+| `mentorship_requests` | `id` (`UUID`) | `mentee_user_id`, `mentor_user_id`, `topic`, `status`, `CHECK(mentee != mentor)` | Private | `IMPLEMENTED` |
+| `hubs` | `id` (`UUID`) | `name`, `hub_type`, `location`, `description`, `website_url` | Public | `IMPLEMENTED` |
+
+## Phase 6 Schema (`0005_phase6_events_payments`) — `IMPLEMENTED`
+
+| Table | Primary Key | Key Columns & Constraints | Sensitivity | Status |
+|---|---|---|---|---|
+| `events` | `id` (`UUID`) | `organizer_user_id`, `title`, `venue`, `city`, `starts_at`, `ends_at` | Public | `IMPLEMENTED` |
+| `ticket_tiers` | `id` (`UUID`) | `event_id`, `name`, `price_paise` (`BIGINT >= 0`), `capacity`, `sold_count` | Public / Financial | `IMPLEMENTED` |
+| `bookings` | `id` (`UUID`) | `event_id`, `tier_id`, `user_id`, `idempotency_key`, `amount_paise`, `status` | Financial | `IMPLEMENTED` |
+| `payment_orders` | `id` (`UUID`) | `booking_id` (`UNIQUE`), `provider`, `provider_order_id`, `provider_payment_id`, `amount_paise`, `status` | Financial | `IMPLEMENTED` |
+| `webhook_events` | `id` (`UUID`) | `provider`, `event_id`, `event_type`, `UNIQUE(provider, event_id)` | Security | `IMPLEMENTED` |
+| `tickets` | `id` (`UUID`) | `booking_id`, `event_id`, `owner_user_id`, `opaque_token_hash` (`UNIQUE`), `status`, `checked_in_at` | Security | `IMPLEMENTED` |
+| `refunds` | `id` (`UUID`) | `booking_id`, `amount_paise`, `reason`, `created_at` | Financial | `IMPLEMENTED` |
+
 ## Planned Key Conventions (Applied When Tables Are Approved)
 
 | Standard Field | Type | Constraint | Sensitivity | Description |
