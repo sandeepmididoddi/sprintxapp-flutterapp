@@ -24,24 +24,31 @@ abstract final class AppColors {
 }
 
 abstract final class AppTheme {
-  static TextTheme _textTheme(Color primary, Color secondary) {
+  static TextTheme _textTheme(
+    Color primary,
+    Color secondary, {
+    String? displayFontFamily,
+  }) {
     return TextTheme(
       headlineSmall: TextStyle(
-        fontSize: 22,
+        fontFamily: displayFontFamily,
+        fontSize: displayFontFamily == 'Caveat' ? 27 : 22,
         fontWeight: FontWeight.w800,
         letterSpacing: -0.6,
         height: 1.2,
         color: primary,
       ),
       titleLarge: TextStyle(
-        fontSize: 19,
+        fontFamily: displayFontFamily,
+        fontSize: displayFontFamily == 'Caveat' ? 24 : 19,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.4,
         height: 1.25,
         color: primary,
       ),
       titleMedium: TextStyle(
-        fontSize: 15.5,
+        fontFamily: displayFontFamily,
+        fontSize: displayFontFamily == 'Caveat' ? 20 : 15.5,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.25,
         height: 1.3,
@@ -57,6 +64,7 @@ abstract final class AppTheme {
   static ThemeData build(
     SprintXThemePreset preset, {
     required Brightness brightness,
+    SprintXFontPairing fontPairing = SprintXFontPairing.jakartaInter,
   }) {
     final isDark = brightness == Brightness.dark;
     final primary = isDark ? preset.darkPrimary : preset.lightPrimary;
@@ -66,6 +74,7 @@ abstract final class AppTheme {
     final textPrimary = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
     final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     final borderColor = isDark ? const Color(0x22FFFFFF) : const Color(0x14000000);
+    final displayFont = fontPairing == SprintXFontPairing.caveatInter ? 'Caveat' : null;
 
     return ThemeData(
       useMaterial3: true,
@@ -78,7 +87,7 @@ abstract final class AppTheme {
         brightness: brightness,
       ),
       scaffoldBackgroundColor: canvas,
-      textTheme: _textTheme(textPrimary, textSecondary),
+      textTheme: _textTheme(textPrimary, textSecondary, displayFontFamily: displayFont),
       appBarTheme: AppBarTheme(
         centerTitle: false,
         backgroundColor: Colors.transparent,
@@ -94,19 +103,18 @@ abstract final class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: isDark
-            ? surface.withValues(alpha: 0.36)
-            : Colors.white.withValues(alpha: 0.38),
-        elevation: 2,
-        shadowColor: isDark
-            ? Colors.black.withValues(alpha: 0.38)
-            : primary.withValues(alpha: 0.10),
+            ? const Color(0xFF0C0C18).withValues(alpha: 0.48)
+            : Colors.white.withValues(alpha: 0.34),
+        elevation: 0,
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(
-            color: isDark ? Colors.white.withValues(alpha: 0.22) : Colors.white.withValues(alpha: 0.72),
-            width: 1.1,
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.20)
+                : Colors.white.withValues(alpha: 0.72),
+            width: 1.0,
           ),
         ),
       ),
@@ -162,10 +170,12 @@ abstract final class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: primary,
           foregroundColor: isDark ? Colors.black : Colors.white,
-          elevation: 5,
-          shadowColor: primary.withValues(alpha: 0.36),
+          elevation: 0,
           minimumSize: const Size(double.infinity, 50),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.24), width: 0.9),
+          ),
           textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
         ),
       ),

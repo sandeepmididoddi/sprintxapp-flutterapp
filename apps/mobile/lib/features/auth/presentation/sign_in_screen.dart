@@ -178,7 +178,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       ),
                       child: ClipOval(
                         child: Image.asset(
-                          'assets/images/logo_sprintx_3d_teal.jpg',
+                          'assets/images/logo_sprintx_swoosh.png',
                           fit: BoxFit.cover,
                         ),
                       ),

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SprintX Admin Portal</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="mesh-bg"></div>
+
+  <!-- Separate Admin Login Screen -->
+  <div id="login-view" class="login-wrapper">
+    <div class="glass-card login-card">
+      <div class="brand-row">
+        <div class="brand-badge">X</div>
+        <div>
+          <h1>SprintX Admin</h1>
+          <p class="muted">Isolated Operations & Live Sync Console</p>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="admin-email">Admin Email</label>
+        <input id="admin-email" type="email" value="admin@sprintxapp.com" />
+      </div>
+      <div class="form-group">
+        <label for="admin-pass">Passcode</label>
+        <input id="admin-pass" type="password" value="sprintx-admin" />
+      </div>
+      <p id="login-error" class="error-text hidden">Invalid admin credentials.</p>
+      <button id="login-btn" class="btn-primary full-width">Sign In to Admin Portal</button>
+      <p class="hint">Pilot Demo: admin@sprintxapp.com / sprintx-admin · Separate from User App</p>
+    </div>
+  </div>
+
+  <!-- Main Admin Portal Shell -->
+  <div id="portal-view" class="portal-shell hidden">
+    <aside class="glass-card sidebar">
+      <div class="brand-row compact">
+        <div class="brand-badge sm">X</div>
+        <div>
+          <div class="brand-title">SprintX</div>
+          <div class="muted xs">Admin Portal</div>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-tab="analytics">📊 Analytics & Trends</button>
+        <button class="nav-item" data-tab="approvals">✅ Approvals & Sign-ins</button>
+        <button class="nav-item" data-tab="mentors">🎓 Mentors & Rates</button>
+        <button class="nav-item" data-tab="investors">💼 Investors</button>
+        <button class="nav-item" data-tab="hubs">🏢 Hubs & Accelerators</button>
+        <button class="nav-item" data-tab="events">📅 Events</button>
+        <button class="nav-item" data-tab="bookings">💳 Bookings & Refunds</button>
+        <button class="nav-item" data-tab="settings">⚡ Pilot & Live Push</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="ws-pill" id="ws-status-pill">
+          <span class="dot offline" id="ws-dot"></span>
+          <span id="ws-status-text">Connecting WS…</span>
+        </div>
+        <button id="logout-btn" class="btn-ghost full-width">Sign Out</button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar glass-card">
+        <div>
+          <h2 id="page-title">Analytics & Trends</h2>
+          <p class="muted sm" id="page-subtitle">Instant WebSocket sync to Android, iOS & Web user apps</p>
+        </div>
+        <div class="topbar-actions">
+          <span class="badge-green" id="sync-badge">Live Sync Ready</span>
+          <button id="quick-broadcast-btn" class="btn-primary sm">Push Live Update</button>
+        </div>
+      </header>
+
+      <section id="tab-content" class="content-area"></section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>

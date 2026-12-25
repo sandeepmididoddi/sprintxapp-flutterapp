@@ -99,7 +99,7 @@ const List<ArticleItem> _initialArticles = [
     fromConnection: true,
     mediaImages: [
       ThreadImageMedia(
-        assetPath: 'assets/images/logo_sprintx_3d_teal.jpg',
+        assetPath: 'assets/images/logo_sprintx_swoosh.png',
         caption: 'SprintX 4i Ecosystem Showcase · Slide 1/3',
       ),
       ThreadImageMedia(

@@ -10,6 +10,7 @@ import '../../../core/widgets/sprintx_logo.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../comm/application/comm_providers.dart';
 import '../../comm/presentation/notifications_screen.dart';
+import '../../mentors/presentation/mentors_screen.dart';
 import 'community_placeholder_screen.dart';
 import 'events_screen.dart';
 import 'hubs_screen.dart';
@@ -187,17 +188,20 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        InkWell(
-                          onTap: widget.onOpenProfile,
-                          customBorder: const CircleBorder(),
-                          child: CircleAvatar(
-                            radius: 18,
-                            backgroundColor: Colors.white.withValues(alpha: 0.25),
-                            child: Text(
-                              firstName.substring(0, 1).toUpperCase(),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
+                        Tooltip(
+                          message: 'My Profile',
+                          child: InkWell(
+                            onTap: widget.onOpenProfile,
+                            customBorder: const CircleBorder(),
+                            child: CircleAvatar(
+                              radius: 18,
+                              backgroundColor: Colors.white.withValues(alpha: 0.25),
+                              child: Text(
+                                firstName.substring(0, 1).toUpperCase(),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
                           ),
@@ -405,6 +409,15 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
               ),
             ),
             const SizedBox(height: 20),
+            // Categories heading matching Trending in SprintX style
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Text(
+                'Categories',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            const SizedBox(height: 12),
             // 4 Quick-Category pastel tiles matching Image 1
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -412,11 +425,13 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                 children: [
                   Expanded(
                     child: _QuickTile(
-                      label: 'Startups',
-                      icon: Icons.rocket_launch_rounded,
+                      label: 'Mentors',
+                      icon: Icons.workspace_premium_rounded,
                       bgColor: isDark ? const Color(0xFF1E1B4B) : const Color(0xFFEEF0FF),
                       iconColor: const Color(0xFF6D28D9),
-                      onTap: () => widget.onOpenExplore?.call(exploreTab: 0, filter: 'AIStartups'),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const MentorsScreen()),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -818,82 +833,65 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
               ),
             ),
             const SizedBox(height: 28),
-            // Dedicated glassmorphic brand footer below Startup Jobs ("sprintxapp" in Pacifico Regular)
+            // Minimal borderless brand signature ("sprintxapp" in Caveat bold)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Lightweight ambient color glow behind the glass card
-                  Container(
-                    height: 110,
-                    margin: const EdgeInsets.symmetric(horizontal: 24),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(28),
-                      gradient: LinearGradient(
-                        colors: [
-                          primary.withValues(alpha: 0.22),
-                          SprintXGlassColors.magenta.withValues(alpha: 0.18),
-                          SprintXGlassColors.electricBlue.withValues(alpha: 0.20),
-                        ],
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              child: Center(
+                child: Column(
+                  children: [
+                    ShaderMask(
+                      shaderCallback: (bounds) => LinearGradient(
+                        colors: isDark
+                            ? const [
+                                Color(0xFFC084FC),
+                                Color(0xFF60A5FA),
+                                Color(0xFFF472B6),
+                              ]
+                            : [
+                                preset.heroStart,
+                                primary,
+                                SprintXGlassColors.magenta,
+                              ],
+                      ).createShader(bounds),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 8),
+                        child: Text(
+                          'sprintxapp',
+                          style: TextStyle(
+                            fontFamily: 'Caveat',
+                            fontSize: 38,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                  GlassContainer(
-                    borderRadius: 24,
-                    blurSigma: 14,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-                    tintColor: isDark
-                        ? const Color(0xFF141426).withValues(alpha: 0.68)
-                        : Colors.white.withValues(alpha: 0.72),
-                    borderColor: isDark
-                        ? Colors.white.withValues(alpha: 0.18)
-                        : primary.withValues(alpha: 0.18),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: Column(
-                        children: [
-                          ShaderMask(
-                            shaderCallback: (bounds) => LinearGradient(
-                              colors: isDark
-                                  ? const [
-                                      Color(0xFFC084FC),
-                                      Color(0xFF60A5FA),
-                                      Color(0xFFF472B6),
-                                    ]
-                                  : [
-                                      preset.heroStart,
-                                      primary,
-                                      SprintXGlassColors.magenta,
-                                    ],
-                            ).createShader(bounds),
-                            child: const Text(
-                              'sprintxapp',
-                              style: TextStyle(
-                                fontFamily: 'Pacifico',
-                                fontSize: 36,
-                                fontWeight: FontWeight.w400,
-                                letterSpacing: 0.5,
-                                color: Colors.white,
-                              ),
-                            ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Inspire · Innovate · Initiate · Impact',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            letterSpacing: 0.9,
+                            fontWeight: FontWeight.w600,
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Inspire · Innovate · Initiate · Impact',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  letterSpacing: 0.9,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                        ],
-                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 22),
+            // Independent brand emblem skyline footer artwork (separate from sprintxapp card)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Image.asset(
+                isDark
+                    ? 'assets/images/sprintx_skyline_dark.png'
+                    : 'assets/images/sprintx_skyline_v2.png',
+                width: double.infinity,
+                fit: BoxFit.contain,
+              ),
+            ),
+            const SizedBox(height: 16),
           ],
         ),
       ),

@@ -157,8 +157,12 @@ void main() {
     expect(find.text('Share'), findsWidgets);
     expect(find.text('Save'), findsWidgets);
 
-    // Profile -> Sprint pitch sheet + Settings & Theme presets
-    await tester.tap(find.byTooltip('Profile'));
+    // 5th bottom tab is now Menu (3-lines drawer); Profile opens from Menu or top-right avatar
+    expect(find.byTooltip('Profile'), findsNothing);
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Settings & Themes'), findsOneWidget);
+    await tester.tap(find.text('My Profile'));
     await tester.pumpAndSettle();
     expect(find.text('SPRINTX GOAL FOR YOUR INNOVATION'), findsOneWidget);
 

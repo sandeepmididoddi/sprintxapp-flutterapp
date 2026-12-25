@@ -133,10 +133,11 @@ class _OnboardingCarouselScreenState extends State<OnboardingCarouselScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     GlassContainer(
+                      forceDark: true,
                       borderRadius: 20,
-                      blurSigma: 10,
-                      tintColor: Colors.white.withValues(alpha: 0.08),
-                      borderColor: slide.accentColor.withValues(alpha: 0.35),
+                      blurSigma: 12,
+                      tintColor: const Color(0xFF0B0B16).withValues(alpha: 0.40),
+                      borderColor: slide.accentColor.withValues(alpha: 0.42),
                       boxShadow: const [],
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                       child: Text(
@@ -258,11 +259,12 @@ class _GemstoneSlideView extends StatelessWidget {
           ),
           // Frosted glass info card with stone name, tagline & 4 core values
           GlassContainer(
+            forceDark: true,
             borderRadius: 26,
-            blurSigma: 14,
+            blurSigma: 16,
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-            tintColor: Colors.white.withValues(alpha: 0.08),
-            borderColor: slide.accentColor.withValues(alpha: 0.28),
+            tintColor: const Color(0xFF0B0B16).withValues(alpha: 0.44),
+            borderColor: slide.accentColor.withValues(alpha: 0.42),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

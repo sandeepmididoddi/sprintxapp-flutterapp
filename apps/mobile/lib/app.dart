@@ -17,8 +17,16 @@ class SprintXApp extends ConsumerWidget {
       title: 'SprintX',
       debugShowCheckedModeBanner: false,
       themeMode: settings.themeMode,
-      theme: AppTheme.build(settings.preset, brightness: Brightness.light),
-      darkTheme: AppTheme.build(settings.preset, brightness: Brightness.dark),
+      theme: AppTheme.build(
+        settings.preset,
+        brightness: Brightness.light,
+        fontPairing: settings.fontPairing,
+      ),
+      darkTheme: AppTheme.build(
+        settings.preset,
+        brightness: Brightness.dark,
+        fontPairing: settings.fontPairing,
+      ),
       builder: (context, child) {
         final media = MediaQuery.of(context);
         return MediaQuery(

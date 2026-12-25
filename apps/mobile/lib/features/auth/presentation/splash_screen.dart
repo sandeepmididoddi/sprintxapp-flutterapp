@@ -137,10 +137,11 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                           ],
                         ),
                         GlassContainer(
+                          forceDark: true,
                           borderRadius: 28,
-                          blurSigma: 12,
-                          tintColor: Colors.white.withValues(alpha: 0.10),
-                          borderColor: Colors.white.withValues(alpha: 0.24),
+                          blurSigma: 14,
+                          tintColor: const Color(0xFF0B0B16).withValues(alpha: 0.42),
+                          borderColor: Colors.white.withValues(alpha: 0.34),
                           boxShadow: const [],
                           child: InkWell(
                             borderRadius: BorderRadius.circular(28),

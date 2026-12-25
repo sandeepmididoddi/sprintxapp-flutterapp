@@ -2,8 +2,9 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
-/// Core design tokens for SprintX's
-/// **Premium Glassmorphism + Soft Neumorphism + Mesh Gradient + 3D Floating Elements** system.
+/// Core design tokens for SprintX's **Liquid Glassmorphism** design system.
+/// Clean translucent surfaces with **subtle shining specular borders ONLY**
+/// (zero neumorphic white haze or foggy center shadows).
 class SprintXGlassColors {
   const SprintXGlassColors._();
 
@@ -16,20 +17,22 @@ class SprintXGlassColors {
   static const Color softWhite = Color(0xFFF5F5FA);
 }
 
-/// Selective frosted-glass surface.
-/// Use ONLY for hero sections, floating navigation, premium cards, and overlays
-/// so body text and primary actions remain crisp and readable.
+/// Pure **Liquid Glass** surface:
+/// - Deep crystal-clear translucent fill (no milky center glow).
+/// - Subtle specular **shining gradient border ONLY** around the rim.
+/// - Clean `BackdropFilter` blur for authentic glass refraction.
 class GlassContainer extends StatelessWidget {
   const GlassContainer({
     super.key,
     required this.child,
     this.borderRadius = 22,
-    this.blurSigma = 14,
+    this.blurSigma = 16,
     this.padding,
     this.margin,
     this.tintColor,
     this.borderColor,
     this.boxShadow,
+    this.forceDark,
   });
 
   final Widget child;
@@ -40,18 +43,23 @@ class GlassContainer extends StatelessWidget {
   final Color? tintColor;
   final Color? borderColor;
   final List<BoxShadow>? boxShadow;
+  final bool? forceDark;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = forceDark ??
+        (Theme.of(context).brightness == Brightness.dark ||
+            (tintColor != null && tintColor!.computeLuminance() < 0.25));
+
     final fill = tintColor ??
         (isDark
-            ? const Color(0xFF141428).withValues(alpha: 0.34)
-            : Colors.white.withValues(alpha: 0.28));
-    final border = borderColor ??
+            ? const Color(0xFF0B0B16).withValues(alpha: 0.42)
+            : Colors.white.withValues(alpha: 0.30));
+
+    final rimColor = borderColor ??
         (isDark
-            ? Colors.white.withValues(alpha: 0.24)
-            : Colors.white.withValues(alpha: 0.75));
+            ? Colors.white.withValues(alpha: 0.28)
+            : Colors.white.withValues(alpha: 0.78));
 
     return Container(
       margin: margin,
@@ -60,32 +68,41 @@ class GlassContainer extends StatelessWidget {
         boxShadow: boxShadow ??
             [
               BoxShadow(
-                color: isDark
-                    ? Colors.black.withValues(alpha: 0.42)
-                    : SprintXGlassColors.sprintXPurple.withValues(alpha: 0.10),
-                blurRadius: 22,
+                color: Colors.black.withValues(alpha: isDark ? 0.34 : 0.06),
+                blurRadius: 18,
                 offset: const Offset(0, 8),
               ),
-              if (!isDark)
-                BoxShadow(
-                  color: Colors.white.withValues(alpha: 0.55),
-                  blurRadius: 10,
-                  offset: const Offset(-3, -3),
-                ),
             ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blurSigma + 4, sigmaY: blurSigma + 4),
+          filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
           child: Container(
-            padding: padding,
+            padding: const EdgeInsets.all(1.1),
             decoration: BoxDecoration(
-              color: fill,
               borderRadius: BorderRadius.circular(borderRadius),
-              border: Border.all(color: border, width: 1.2),
+              // Subtle liquid-glass rim shine ONLY on the border edges
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  rimColor,
+                  rimColor.withValues(alpha: isDark ? 0.08 : 0.22),
+                  rimColor.withValues(alpha: isDark ? 0.20 : 0.55),
+                ],
+              ),
             ),
-            child: child,
+            child: Container(
+              padding: padding,
+              decoration: BoxDecoration(
+                color: fill,
+                borderRadius: BorderRadius.circular(
+                  (borderRadius - 1.1).clamp(0.0, double.infinity),
+                ),
+              ),
+              child: child,
+            ),
           ),
         ),
       ),
@@ -93,13 +110,13 @@ class GlassContainer extends StatelessWidget {
   }
 }
 
-/// Soft neumorphic luminous pill button matching the `"Get Started"` CTA on Screen 1.
+/// Sleek **Liquid Glass** primary pill button (replaces old neumorphic white button).
 class NeumorphicPillButton extends StatelessWidget {
   const NeumorphicPillButton({
     super.key,
     required this.label,
     required this.onPressed,
-    this.height = 54,
+    this.height = 52,
   });
 
   final String label;
@@ -108,46 +125,36 @@ class NeumorphicPillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      height: height,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(height / 2),
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFFFFFFFF),
-            Color(0xFFE7E7EF),
-            Color(0xFFD6D6E2),
-          ],
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.white.withValues(alpha: 0.22),
-            blurRadius: 18,
-            offset: const Offset(0, 2),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(height / 2),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Container(
+          width: double.infinity,
+          height: height,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(height / 2),
+            color: Colors.white.withValues(alpha: 0.90),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.85),
+              width: 1.0,
+            ),
           ),
-          BoxShadow(
-            color: SprintXGlassColors.sprintXPurple.withValues(alpha: 0.25),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(height / 2),
-          onTap: onPressed,
-          child: Center(
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: SprintXGlassColors.obsidian,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.2,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(height / 2),
+              onTap: onPressed,
+              child: Center(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    color: SprintXGlassColors.obsidian,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                  ),
+                ),
               ),
             ),
           ),
@@ -159,8 +166,7 @@ class NeumorphicPillButton extends StatelessWidget {
 
 /// Adaptive ambient mesh gradient backdrop:
 /// - Dark Mode: `#050508` obsidian with deep-purple, electric-blue & magenta glows.
-/// - Light Mode: crisp `#FFFFFF` base with soft pastel lavender, cyan & rose-pink glows
-///   so `GlassContainer` cards visibly refract & frost over the canvas.
+/// - Light Mode: crisp pastel Indigo–Lavender–Cyan gradient for real glass refraction.
 class MeshGradientBackdrop extends StatelessWidget {
   const MeshGradientBackdrop({
     super.key,
@@ -178,7 +184,7 @@ class MeshGradientBackdrop extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: isDark
             ? const LinearGradient(
-                colors: [Color(0xFF050508), Color(0xFF120C2B), Color(0xFF050508)],
+                colors: [Color(0xFF050508), Color(0xFF100A24), Color(0xFF050508)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               )
@@ -196,7 +202,7 @@ class MeshGradientBackdrop extends StatelessWidget {
             left: -60,
             child: _AmbientGlow(
               size: 360,
-              color: SprintXGlassColors.sprintXPurple.withValues(alpha: isDark ? 0.34 : 0.36),
+              color: SprintXGlassColors.sprintXPurple.withValues(alpha: isDark ? 0.30 : 0.34),
             ),
           ),
           Positioned(
@@ -204,7 +210,7 @@ class MeshGradientBackdrop extends StatelessWidget {
             right: -60,
             child: _AmbientGlow(
               size: 330,
-              color: SprintXGlassColors.magenta.withValues(alpha: isDark ? 0.28 : 0.28),
+              color: SprintXGlassColors.magenta.withValues(alpha: isDark ? 0.24 : 0.26),
             ),
           ),
           Positioned(
@@ -212,7 +218,7 @@ class MeshGradientBackdrop extends StatelessWidget {
             left: -20,
             child: _AmbientGlow(
               size: 310,
-              color: SprintXGlassColors.electricBlue.withValues(alpha: isDark ? 0.26 : 0.28),
+              color: SprintXGlassColors.electricBlue.withValues(alpha: isDark ? 0.22 : 0.26),
             ),
           ),
           child,

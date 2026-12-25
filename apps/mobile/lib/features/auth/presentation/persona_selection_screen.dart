@@ -118,11 +118,12 @@ class _PersonaSelectionScreenState extends ConsumerState<PersonaSelectionScreen>
                 ),
                 const Spacer(),
                 GlassContainer(
+                  forceDark: true,
                   borderRadius: 28,
-                  blurSigma: 16,
+                  blurSigma: 18,
                   padding: const EdgeInsets.fromLTRB(22, 28, 22, 26),
-                  tintColor: Colors.white.withValues(alpha: 0.08),
-                  borderColor: Colors.white.withValues(alpha: 0.16),
+                  tintColor: const Color(0xFF0B0B16).withValues(alpha: 0.44),
+                  borderColor: Colors.white.withValues(alpha: 0.26),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [

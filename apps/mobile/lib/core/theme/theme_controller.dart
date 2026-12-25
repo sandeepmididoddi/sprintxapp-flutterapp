@@ -78,7 +78,8 @@ enum SprintXThemePreset {
 enum SprintXFontPairing {
   jakartaInter('Plus Jakarta Sans + Inter', 'Sharp modern startup feel'),
   manropeInter('Manrope + Inter', 'Geometric & crisp numbers'),
-  spaceDm('Space Grotesk + DM Sans', 'Bold tech / AI / robotics vibe');
+  spaceDm('Space Grotesk + DM Sans', 'Bold tech / AI / robotics vibe'),
+  caveatInter('Caveat + Inter', 'Expressive handwritten founder style');
 
   const SprintXFontPairing(this.label, this.description);
   final String label;

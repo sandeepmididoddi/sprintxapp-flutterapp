@@ -37,6 +37,30 @@ class Settings(BaseSettings):
     razorpay_key_secret: str = ""
     razorpay_webhook_secret: str = ""
 
+    # Phase 6B: Mentors Marketplace & Pilot Free-Tier Controls
+    pilot_max_bookings_per_user_day: int = 3
+    mentor_commission_top_percent: int = 15
+    mentor_commission_standard_percent: int = 10
+    mentor_cancel_refund_hours: int = 24
+
+    # Google Calendar / Meet OAuth (empty => interactive preview fallback)
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = ""
+
+    # Notion OAuth (empty => interactive preview fallback)
+    notion_client_id: str = ""
+    notion_client_secret: str = ""
+    notion_redirect_uri: str = ""
+
+    @property
+    def google_oauth_configured(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
+
+    @property
+    def notion_oauth_configured(self) -> bool:
+        return bool(self.notion_client_id and self.notion_client_secret)
+
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:3001"]
 
     @field_validator("cors_origins", mode="before")
