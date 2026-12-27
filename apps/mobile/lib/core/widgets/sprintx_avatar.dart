@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/glass_widgets.dart';
 
 enum SprintXAvatarCategory {
+  minimal('Minimal 3D'),
   characters('Characters'),
   mascots('Mascots');
 
@@ -29,13 +30,63 @@ class SprintXAvatarPreset {
 }
 
 /// Curated 100% original lightweight 3D avatars bundled in `assets/avatars/`.
-/// 12 compressed 256×256 JPEG avatars (~195 KB total) across two cohesive packs:
+/// 18 compressed 256×256 JPEG avatars (~259 KB total) across three cohesive packs:
+/// - `Minimal 3D`: 6 ray-marched matte-clay studio busts (SDF PBR lighting)
 /// - `Characters`: 6 Pixar-style head-and-shoulders persona portraits
 /// - `Mascots`: 6 playful 3D studio mascots on dark/light-safe radial gradients
 ///
 /// Deterministic allocation ensures each user keeps the same avatar everywhere
 /// until they change it in `Profile → Edit Profile`.
 const List<SprintXAvatarPreset> kSprintXAvatarPresets = [
+  // Minimal 3D (6)
+  SprintXAvatarPreset(
+    id: 'min_cap_purple',
+    label: 'Cap Violet',
+    roleTag: 'Founder',
+    category: SprintXAvatarCategory.minimal,
+    assetPath: 'assets/avatars/avatar_min_cap_purple.jpg',
+    fallbackColors: [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
+  ),
+  SprintXAvatarPreset(
+    id: 'min_shades_violet',
+    label: 'Shades',
+    roleTag: 'Investor',
+    category: SprintXAvatarCategory.minimal,
+    assetPath: 'assets/avatars/avatar_min_shades_violet.jpg',
+    fallbackColors: [Color(0xFF7C3AED), Color(0xFF4C1D95)],
+  ),
+  SprintXAvatarPreset(
+    id: 'min_glasses_slate',
+    label: 'Architect',
+    roleTag: 'Mentor',
+    category: SprintXAvatarCategory.minimal,
+    assetPath: 'assets/avatars/avatar_min_glasses_slate.jpg',
+    fallbackColors: [Color(0xFF64748B), Color(0xFF334155)],
+  ),
+  SprintXAvatarPreset(
+    id: 'min_headphones_cyan',
+    label: 'Maker',
+    roleTag: 'Builder',
+    category: SprintXAvatarCategory.minimal,
+    assetPath: 'assets/avatars/avatar_min_headphones_cyan.jpg',
+    fallbackColors: [Color(0xFF06B6D4), Color(0xFF4F46E5)],
+  ),
+  SprintXAvatarPreset(
+    id: 'min_beanie_mint',
+    label: 'Beanie',
+    roleTag: 'Student',
+    category: SprintXAvatarCategory.minimal,
+    assetPath: 'assets/avatars/avatar_min_beanie_mint.jpg',
+    fallbackColors: [Color(0xFF10B981), Color(0xFF0F766E)],
+  ),
+  SprintXAvatarPreset(
+    id: 'min_visor_coral',
+    label: 'Vision',
+    roleTag: 'Founder',
+    category: SprintXAvatarCategory.minimal,
+    assetPath: 'assets/avatars/avatar_min_visor_coral.jpg',
+    fallbackColors: [Color(0xFFEC4899), Color(0xFF7E22CE)],
+  ),
   // Characters (6)
   SprintXAvatarPreset(
     id: 'founder_m',
@@ -278,23 +329,27 @@ Future<String?> showSprintXAvatarPickerSheet(
     builder: (ctx) {
       final isDark = Theme.of(ctx).brightness == Brightness.dark;
       String? selected = currentAvatarKey;
-      // 0 = All, 1 = Characters, 2 = Mascots, 3 = Initials
-      int activeTab = currentAvatarKey == 'monogram' ? 3 : 0;
+      // 0 = All, 1 = Minimal 3D, 2 = Characters, 3 = Mascots, 4 = Initials
+      int activeTab = currentAvatarKey == 'monogram' ? 4 : 0;
 
-      const tabLabels = ['All', 'Characters', 'Mascots', 'Initials'];
+      const tabLabels = ['All', 'Minimal 3D', 'Characters', 'Mascots', 'Initials'];
 
       return StatefulBuilder(
         builder: (ctx, setSheetState) {
           final List<SprintXAvatarPreset> visiblePresets;
           if (activeTab == 1) {
             visiblePresets = kSprintXAvatarPresets
-                .where((p) => p.category == SprintXAvatarCategory.characters)
+                .where((p) => p.category == SprintXAvatarCategory.minimal)
                 .toList();
           } else if (activeTab == 2) {
             visiblePresets = kSprintXAvatarPresets
-                .where((p) => p.category == SprintXAvatarCategory.mascots)
+                .where((p) => p.category == SprintXAvatarCategory.characters)
                 .toList();
           } else if (activeTab == 3) {
+            visiblePresets = kSprintXAvatarPresets
+                .where((p) => p.category == SprintXAvatarCategory.mascots)
+                .toList();
+          } else if (activeTab == 4) {
             visiblePresets = const [];
           } else {
             visiblePresets = kSprintXAvatarPresets;
@@ -311,7 +366,7 @@ Future<String?> showSprintXAvatarPickerSheet(
               ? 'Clean gradient badge'
               : '${previewPreset.category.label} · ${previewPreset.roleTag}';
 
-          final showMonogramCard = activeTab == 0 || activeTab == 3;
+          final showMonogramCard = activeTab == 0 || activeTab == 4;
           final itemCount = visiblePresets.length + (showMonogramCard ? 1 : 0);
 
           return Padding(
@@ -350,7 +405,7 @@ Future<String?> showSprintXAvatarPickerSheet(
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '12 original 3D avatars · Change anytime',
+                          '18 original 3D avatars · Change anytime',
                           style: TextStyle(
                             fontSize: 12,
                             color: isDark ? Colors.white60 : Colors.black54,
@@ -391,7 +446,7 @@ Future<String?> showSprintXAvatarPickerSheet(
                                   borderRadius: BorderRadius.circular(20),
                                   onTap: () => setSheetState(() {
                                     activeTab = i;
-                                    if (i == 3) selected = 'monogram';
+                                    if (i == 4) selected = 'monogram';
                                   }),
                                   child: AnimatedContainer(
                                     duration: const Duration(milliseconds: 180),
