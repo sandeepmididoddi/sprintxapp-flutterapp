@@ -5,7 +5,8 @@ import '../theme/glass_widgets.dart';
 enum SprintXAvatarCategory {
   minimal('Minimal 3D'),
   characters('Characters'),
-  mascots('Mascots');
+  mascots('Mascots'),
+  special('Special');
 
   const SprintXAvatarCategory(this.label);
   final String label;
@@ -30,10 +31,11 @@ class SprintXAvatarPreset {
 }
 
 /// Curated 100% original lightweight 3D avatars bundled in `assets/avatars/`.
-/// 18 compressed 256×256 JPEG avatars (~259 KB total) across three cohesive packs:
+/// 25 compressed 256×256 JPEG avatars (~374 KB total) across four cohesive packs:
 /// - `Minimal 3D`: 6 ray-marched matte-clay studio busts (SDF PBR lighting)
 /// - `Characters`: 6 Pixar-style head-and-shoulders persona portraits
 /// - `Mascots`: 6 playful 3D studio mascots on dark/light-safe radial gradients
+/// - `Special`: 7 signature expressive SprintX Pixar portraits (founders, legends & makers)
 ///
 /// Deterministic allocation ensures each user keeps the same avatar everywhere
 /// until they change it in `Profile → Edit Profile`.
@@ -185,6 +187,63 @@ const List<SprintXAvatarPreset> kSprintXAvatarPresets = [
     assetPath: 'assets/avatars/avatar_mascot_plant.jpg',
     fallbackColors: [Color(0xFF10B981), Color(0xFF047857)],
   ),
+  // SprintX Special Signature Portraits (7)
+  SprintXAvatarPreset(
+    id: 'special_founder',
+    label: 'Founder Pro',
+    roleTag: 'Founder',
+    category: SprintXAvatarCategory.special,
+    assetPath: 'assets/avatars/avatar_special_founder.jpg',
+    fallbackColors: [Color(0xFF7C3AED), Color(0xFF312E81)],
+  ),
+  SprintXAvatarPreset(
+    id: 'special_visionary',
+    label: 'Visionary',
+    roleTag: 'Founder',
+    category: SprintXAvatarCategory.special,
+    assetPath: 'assets/avatars/avatar_special_visionary.jpg',
+    fallbackColors: [Color(0xFFEC4899), Color(0xFF4C1D95)],
+  ),
+  SprintXAvatarPreset(
+    id: 'special_mentor',
+    label: 'Legend Mentor',
+    roleTag: 'Mentor',
+    category: SprintXAvatarCategory.special,
+    assetPath: 'assets/avatars/avatar_special_mentor.jpg',
+    fallbackColors: [Color(0xFF0F766E), Color(0xFF0F172A)],
+  ),
+  SprintXAvatarPreset(
+    id: 'special_hackster',
+    label: 'Hackster',
+    roleTag: 'Builder',
+    category: SprintXAvatarCategory.special,
+    assetPath: 'assets/avatars/avatar_special_hackster.jpg',
+    fallbackColors: [Color(0xFF4F46E5), Color(0xFF06B6D4)],
+  ),
+  SprintXAvatarPreset(
+    id: 'special_spark',
+    label: 'Young Spark',
+    roleTag: 'Student',
+    category: SprintXAvatarCategory.special,
+    assetPath: 'assets/avatars/avatar_special_spark.jpg',
+    fallbackColors: [Color(0xFF7C3AED), Color(0xFF38BDF8)],
+  ),
+  SprintXAvatarPreset(
+    id: 'special_legend',
+    label: 'Legend',
+    roleTag: 'Investor',
+    category: SprintXAvatarCategory.special,
+    assetPath: 'assets/avatars/avatar_special_legend.jpg',
+    fallbackColors: [Color(0xFF581C87), Color(0xFF09090F)],
+  ),
+  SprintXAvatarPreset(
+    id: 'special_rebel',
+    label: 'Rebel',
+    roleTag: 'Creator',
+    category: SprintXAvatarCategory.special,
+    assetPath: 'assets/avatars/avatar_special_rebel.jpg',
+    fallbackColors: [Color(0xFFF97316), Color(0xFF8B5CF6)],
+  ),
 ];
 
 /// Deterministically maps `(seed, role)` → a consistent 3D avatar preset.
@@ -270,47 +329,62 @@ class SprintXAvatar extends StatelessWidget {
     );
     final size = radius * 2;
 
-    return Container(
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: borderColor ?? Colors.white.withValues(alpha: 0.75),
-          width: borderWidth,
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: borderWidth > 0
+              ? Border.all(
+                  color: borderColor ?? Colors.white.withValues(alpha: 0.75),
+                  width: borderWidth,
+                )
+              : null,
         ),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: preset.fallbackColors,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: useMonogram
-          ? Center(
-              child: Text(
-                _initials,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: radius * 0.62,
-                ),
-              ),
-            )
-          : Image.asset(
-              preset.assetPath,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Center(
-                child: Text(
-                  _initials,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: radius * 0.62,
-                  ),
-                ),
+        child: ClipOval(
+          clipBehavior: Clip.antiAlias,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: preset.fallbackColors,
               ),
             ),
+            child: useMonogram
+                ? Center(
+                    child: Text(
+                      _initials,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: radius * 0.62,
+                      ),
+                    ),
+                  )
+                : Image.asset(
+                    preset.assetPath,
+                    width: size,
+                    height: size,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.topCenter,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (_, _, _) => Center(
+                      child: Text(
+                        _initials,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: radius * 0.62,
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -329,10 +403,10 @@ Future<String?> showSprintXAvatarPickerSheet(
     builder: (ctx) {
       final isDark = Theme.of(ctx).brightness == Brightness.dark;
       String? selected = currentAvatarKey;
-      // 0 = All, 1 = Minimal 3D, 2 = Characters, 3 = Mascots, 4 = Initials
-      int activeTab = currentAvatarKey == 'monogram' ? 4 : 0;
+      // 0 = All, 1 = Minimal 3D, 2 = Characters, 3 = Mascots, 4 = Special, 5 = Initials
+      int activeTab = currentAvatarKey == 'monogram' ? 5 : 0;
 
-      const tabLabels = ['All', 'Minimal 3D', 'Characters', 'Mascots', 'Initials'];
+      const tabLabels = ['All', 'Minimal 3D', 'Characters', 'Mascots', 'Special', 'Initials'];
 
       return StatefulBuilder(
         builder: (ctx, setSheetState) {
@@ -350,6 +424,10 @@ Future<String?> showSprintXAvatarPickerSheet(
                 .where((p) => p.category == SprintXAvatarCategory.mascots)
                 .toList();
           } else if (activeTab == 4) {
+            visiblePresets = kSprintXAvatarPresets
+                .where((p) => p.category == SprintXAvatarCategory.special)
+                .toList();
+          } else if (activeTab == 5) {
             visiblePresets = const [];
           } else {
             visiblePresets = kSprintXAvatarPresets;
@@ -366,7 +444,7 @@ Future<String?> showSprintXAvatarPickerSheet(
               ? 'Clean gradient badge'
               : '${previewPreset.category.label} · ${previewPreset.roleTag}';
 
-          final showMonogramCard = activeTab == 0 || activeTab == 4;
+          final showMonogramCard = activeTab == 0 || activeTab == 5;
           final itemCount = visiblePresets.length + (showMonogramCard ? 1 : 0);
 
           return Padding(
@@ -405,7 +483,7 @@ Future<String?> showSprintXAvatarPickerSheet(
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '18 original 3D avatars · Change anytime',
+                          '25 original 3D avatars · Change anytime',
                           style: TextStyle(
                             fontSize: 12,
                             color: isDark ? Colors.white60 : Colors.black54,
@@ -446,7 +524,7 @@ Future<String?> showSprintXAvatarPickerSheet(
                                   borderRadius: BorderRadius.circular(20),
                                   onTap: () => setSheetState(() {
                                     activeTab = i;
-                                    if (i == 4) selected = 'monogram';
+                                    if (i == 5) selected = 'monogram';
                                   }),
                                   child: AnimatedContainer(
                                     duration: const Duration(milliseconds: 180),

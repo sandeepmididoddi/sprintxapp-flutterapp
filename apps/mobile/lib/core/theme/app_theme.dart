@@ -119,10 +119,74 @@ abstract final class AppTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: isDark ? const Color(0xFF12121F) : Colors.white,
+        backgroundColor: isDark
+            ? const Color(0xFF101020).withValues(alpha: 0.90)
+            : Colors.white.withValues(alpha: 0.92),
+        elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: borderColor),
+          borderRadius: BorderRadius.circular(26),
+          side: BorderSide(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.24)
+                : primary.withValues(alpha: 0.22),
+            width: 1.1,
+          ),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        elevation: 0,
+        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        backgroundColor: isDark
+            ? const Color(0xFF191930).withValues(alpha: 0.88)
+            : const Color(0xFFFFFFFF).withValues(alpha: 0.90),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.28)
+                : primary.withValues(alpha: 0.30),
+            width: 1.1,
+          ),
+        ),
+        contentTextStyle: TextStyle(
+          color: textPrimary,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+        ),
+        actionTextColor: primary,
+        closeIconColor: textSecondary,
+      ),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: isDark
+              ? const Color(0xFF191930).withValues(alpha: 0.92)
+              : Colors.white.withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.26)
+                : primary.withValues(alpha: 0.28),
+          ),
+        ),
+        textStyle: TextStyle(
+          color: textPrimary,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: isDark
+            ? const Color(0xFF141428).withValues(alpha: 0.92)
+            : Colors.white.withValues(alpha: 0.94),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.24)
+                : primary.withValues(alpha: 0.24),
+          ),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(

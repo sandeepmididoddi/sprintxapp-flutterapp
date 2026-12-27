@@ -23,6 +23,7 @@ class OnboardingDraft {
     this.dateOfBirth,
     this.primaryPersona,
     this.avatarKey,
+    this.coverKey,
     this.rememberMe = false,
   });
 
@@ -34,6 +35,7 @@ class OnboardingDraft {
   final DateTime? dateOfBirth;
   final String? primaryPersona;
   final String? avatarKey;
+  final String? coverKey;
   final bool rememberMe;
 
   String get maskedEmail {
@@ -53,6 +55,7 @@ class OnboardingDraft {
     DateTime? dateOfBirth,
     String? primaryPersona,
     String? avatarKey,
+    String? coverKey,
     bool? rememberMe,
   }) {
     return OnboardingDraft(
@@ -64,6 +67,7 @@ class OnboardingDraft {
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       primaryPersona: primaryPersona ?? this.primaryPersona,
       avatarKey: avatarKey ?? this.avatarKey,
+      coverKey: coverKey ?? this.coverKey,
       rememberMe: rememberMe ?? this.rememberMe,
     );
   }
@@ -101,6 +105,10 @@ class OnboardingDraftNotifier extends Notifier<OnboardingDraft> {
 
   void selectAvatar(String avatarKey) {
     state = state.copyWith(avatarKey: avatarKey);
+  }
+
+  void selectCover(String coverKey) {
+    state = state.copyWith(coverKey: coverKey);
   }
 }
 

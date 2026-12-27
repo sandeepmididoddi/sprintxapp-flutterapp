@@ -178,8 +178,12 @@ void main() {
 
     await tester.tap(find.byTooltip('Settings & Themes'));
     await tester.pumpAndSettle();
+    expect(find.text('Search settings'), findsOneWidget);
+    expect(find.text('Plan & Subscription'), findsOneWidget);
+    await tester.tap(find.text('Appearance & Themes'));
+    await tester.pumpAndSettle();
     expect(find.text('Theme Mode'), findsOneWidget);
-    expect(find.text('Color Theme Preset'), findsOneWidget);
+    expect(find.text('Color Preset'), findsOneWidget);
     expect(find.text('Emerald'), findsOneWidget);
     expect(find.text('Aurora'), findsOneWidget);
   });

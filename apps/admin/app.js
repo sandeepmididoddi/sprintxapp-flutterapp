@@ -47,6 +47,11 @@ const state = {
     { id: "bk1", user: "Sandeep", mentor: "Arjun Mehta", slot: "27 Dec · 10:30 AM", amount: 1500, feePct: 15, status: "CONFIRMED", sync: `<span class="sync-pair">${CHECK_MINI_SVG} Meet · ${CHECK_MINI_SVG} Notion</span>` },
     { id: "bk2", user: "Priya", mentor: "Ananya Rao", slot: "30 Dec · 03:30 PM", amount: 1000, feePct: 10, status: "CONFIRMED", sync: `<span class="sync-pair">${CHECK_MINI_SVG} Meet · ${CHECK_MINI_SVG} Notion</span>` },
   ],
+  membershipPlans: [
+    { id: "free", code: "free", name: "Free", tagline: "Start your SprintX founder journey", monthly: 0, yearly: 0, mentorDiscountPct: 0, badge: "—", active: true, subscribers: 412 },
+    { id: "pro", code: "pro", name: "Pro", tagline: "Built for active founders & builders", monthly: 299, yearly: 2499, mentorDiscountPct: 10, badge: "PRO", active: true, subscribers: 64 },
+    { id: "scale", code: "scale", name: "Scale", tagline: "For startups raising & mentoring at scale", monthly: 799, yearly: 6999, mentorDiscountPct: 15, badge: "SCALE", active: true, subscribers: 12 },
+  ],
   offers: [
     { id: "of1", title: "New Year Membership Pass", code: "NYMEM25", scope: "MEMBERSHIP", kind: "PERCENT", value: 25, active: true },
     { id: "of2", title: "Founder Annual Upgrade", code: "PRO500", scope: "MEMBERSHIP", kind: "FLAT_INR", value: 500, active: true },
@@ -408,6 +413,41 @@ function renderSettings() {
     </div>`;
 }
 
+function renderMemberships() {
+  const activeSubs = state.membershipPlans.reduce((sum, p) => sum + (p.code === "free" ? 0 : p.subscribers), 0);
+  const mrr = state.membershipPlans.reduce((sum, p) => sum + p.monthly * p.subscribers, 0);
+  const rows = state.membershipPlans
+    .map(
+      (p) => `
+      <tr>
+        <td><strong>${p.name}</strong><div class="muted xs">${p.tagline}</div></td>
+        <td><input class="inline-input" type="number" id="mp-mo-${p.id}" value="${p.monthly}" /></td>
+        <td><input class="inline-input" type="number" id="mp-yr-${p.id}" value="${p.yearly}" /></td>
+        <td><input class="inline-input" type="number" id="mp-disc-${p.id}" value="${p.mentorDiscountPct}" style="width:68px;" /> %</td>
+        <td><span class="${p.active ? "badge-green" : "badge-amber"}">${p.active ? "LIVE" : "PAUSED"}</span></td>
+        <td><strong>${p.subscribers}</strong></td>
+        <td>
+          <button class="btn-green" onclick="saveMembershipPlan('${p.id}')">Save &amp; Sync</button>
+          <button class="btn-ghost" onclick="toggleMembershipPlan('${p.id}')">${p.active ? "Pause" : "Enable"}</button>
+        </td>
+      </tr>`
+    )
+    .join("");
+  return `
+    <div class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px;">
+      <div class="glass-card kpi-card"><div class="kpi-label">Active Paid Subs</div><div class="kpi-value">${activeSubs}</div><div class="kpi-delta">Pro + Scale tiers</div></div>
+      <div class="glass-card kpi-card"><div class="kpi-label">Estimated MRR</div><div class="kpi-value">₹${mrr.toLocaleString("en-IN")}</div><div class="kpi-delta">INR monthly run rate</div></div>
+      <div class="glass-card kpi-card"><div class="kpi-label">Promo Scope</div><div class="kpi-value">MEMBERSHIP</div><div class="kpi-delta">Managed in Discounts &amp; Offers</div></div>
+    </div>
+    <div class="glass-card table-card">
+      <p class="muted sm" style="margin-bottom:12px;">All prices are in INR (₹). Saving instantly broadcasts <code>membership.plans_updated</code> to mobile &amp; web apps.</p>
+      <table>
+        <thead><tr><th>Plan</th><th>Monthly (₹)</th><th>Yearly (₹)</th><th>Mentor Fee Off</th><th>Status</th><th>Users</th><th>Actions</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
 const tabMeta = {
   analytics: ["Analytics & Trends", "Real-time overview across SprintX ecosystem", renderAnalytics],
   approvals: ["Approvals & Sign-ins", "Review pending founders, investors & mentor applications", renderApprovals],
@@ -416,6 +456,7 @@ const tabMeta = {
   hubs: ["Hubs & Accelerators", "Manage T-Hub, accelerators & map locations", renderHubs],
   events: ["Events", "Publish SprintX events, tickets & seating caps", renderEvents],
   bookings: ["Bookings & Refunds", "Monitor Meet/Notion sync & issue 24h policy refunds", renderBookings],
+  memberships: ["Memberships & Plans", "Manage Free, Pro & Scale INR pricing, perks & MRR", renderMemberships],
   offers: ["Discounts & Offers", "Manage Membership offers & combined Mentor/Event promos", renderOffers],
   moderation: ["Moderation", "Suspend, force remove, or delete abusive accounts (90-day hidden archive)", renderModeration],
   settings: ["Settings", "Appearance, platform rules, privacy, terms & safety policies", renderSettings],
@@ -562,6 +603,37 @@ window.toggleOffer = (id) => {
   o.active = !o.active;
   renderTab("offers");
   pushLiveBroadcast("offer.updated", { code: o.code, active: o.active }, `${o.code} → ${o.active ? "ACTIVE" : "PAUSED"}`);
+};
+window.saveMembershipPlan = (id) => {
+  const p = state.membershipPlans.find((x) => x.id === id);
+  if (!p) return;
+  p.monthly = Math.max(0, Number(document.getElementById(`mp-mo-${id}`).value) || 0);
+  p.yearly = Math.max(0, Number(document.getElementById(`mp-yr-${id}`).value) || 0);
+  p.mentorDiscountPct = Math.min(100, Math.max(0, Number(document.getElementById(`mp-disc-${id}`).value) || 0));
+  renderTab("memberships");
+  pushLiveBroadcast(
+    "membership.plans_updated",
+    {
+      code: p.code,
+      name: p.name,
+      price_monthly_inr: p.monthly,
+      price_yearly_inr: p.yearly,
+      mentor_fee_discount_pct: p.mentorDiscountPct,
+      is_active: p.active,
+    },
+    `${p.name} updated → ₹${p.monthly}/mo · ₹${p.yearly}/yr`
+  );
+};
+window.toggleMembershipPlan = (id) => {
+  const p = state.membershipPlans.find((x) => x.id === id);
+  if (!p) return;
+  p.active = !p.active;
+  renderTab("memberships");
+  pushLiveBroadcast(
+    "membership.plans_updated",
+    { code: p.code, is_active: p.active },
+    `${p.name} → ${p.active ? "LIVE" : "PAUSED"}`
+  );
 };
 window.moderateUser = (id, action) => {
   const u = state.moderationUsers.find((x) => x.id === id);

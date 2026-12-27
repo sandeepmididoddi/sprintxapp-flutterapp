@@ -97,6 +97,7 @@ class AppSettingsState {
     this.emailNotifications = true,
     this.mentionsReplies = true,
     this.publicProfile = true,
+    this.biometricLockEnabled = false,
   });
 
   final ThemeMode themeMode;
@@ -108,6 +109,7 @@ class AppSettingsState {
   final bool emailNotifications;
   final bool mentionsReplies;
   final bool publicProfile;
+  final bool biometricLockEnabled;
 
   AppSettingsState copyWith({
     ThemeMode? themeMode,
@@ -119,6 +121,7 @@ class AppSettingsState {
     bool? emailNotifications,
     bool? mentionsReplies,
     bool? publicProfile,
+    bool? biometricLockEnabled,
   }) {
     return AppSettingsState(
       themeMode: themeMode ?? this.themeMode,
@@ -130,6 +133,7 @@ class AppSettingsState {
       emailNotifications: emailNotifications ?? this.emailNotifications,
       mentionsReplies: mentionsReplies ?? this.mentionsReplies,
       publicProfile: publicProfile ?? this.publicProfile,
+      biometricLockEnabled: biometricLockEnabled ?? this.biometricLockEnabled,
     );
   }
 }
@@ -147,6 +151,7 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
   void toggleEmail(bool v) => state = state.copyWith(emailNotifications: v);
   void toggleMentions(bool v) => state = state.copyWith(mentionsReplies: v);
   void togglePublicProfile(bool v) => state = state.copyWith(publicProfile: v);
+  void toggleBiometricLock(bool v) => state = state.copyWith(biometricLockEnabled: v);
 }
 
 final appSettingsProvider = NotifierProvider<AppSettingsNotifier, AppSettingsState>(
