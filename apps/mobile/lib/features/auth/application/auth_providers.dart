@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 const List<String> kSprintXPersonas = [
   'Founder',
   'Investor',
+  'Mentor',
   'Venture Capitalist (VC)',
   'Angel Investor',
   'Accelerator/Incubator',
@@ -21,6 +22,7 @@ class OnboardingDraft {
     this.phoneNumber = '',
     this.dateOfBirth,
     this.primaryPersona,
+    this.avatarKey,
     this.rememberMe = false,
   });
 
@@ -31,6 +33,7 @@ class OnboardingDraft {
   final String phoneNumber;
   final DateTime? dateOfBirth;
   final String? primaryPersona;
+  final String? avatarKey;
   final bool rememberMe;
 
   String get maskedEmail {
@@ -49,6 +52,7 @@ class OnboardingDraft {
     String? phoneNumber,
     DateTime? dateOfBirth,
     String? primaryPersona,
+    String? avatarKey,
     bool? rememberMe,
   }) {
     return OnboardingDraft(
@@ -59,6 +63,7 @@ class OnboardingDraft {
       phoneNumber: phoneNumber ?? this.phoneNumber,
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       primaryPersona: primaryPersona ?? this.primaryPersona,
+      avatarKey: avatarKey ?? this.avatarKey,
       rememberMe: rememberMe ?? this.rememberMe,
     );
   }
@@ -92,6 +97,10 @@ class OnboardingDraftNotifier extends Notifier<OnboardingDraft> {
 
   void selectPersona(String persona) {
     state = state.copyWith(primaryPersona: persona);
+  }
+
+  void selectAvatar(String avatarKey) {
+    state = state.copyWith(avatarKey: avatarKey);
   }
 }
 

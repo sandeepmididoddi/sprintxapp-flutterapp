@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/glass_widgets.dart';
 import '../../../core/theme/theme_controller.dart';
+import '../../../core/widgets/sprintx_avatar.dart';
 import '../../../core/widgets/sprintx_logo.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../comm/application/comm_providers.dart';
@@ -193,16 +194,13 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                           child: InkWell(
                             onTap: widget.onOpenProfile,
                             customBorder: const CircleBorder(),
-                            child: CircleAvatar(
-                              radius: 18,
-                              backgroundColor: Colors.white.withValues(alpha: 0.25),
-                              child: Text(
-                                firstName.substring(0, 1).toUpperCase(),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
+                            child: SprintXAvatar(
+                              name: firstName,
+                              role: draft.primaryPersona,
+                              avatarKey: draft.avatarKey,
+                              radius: 19,
+                              borderColor: Colors.white.withValues(alpha: 0.75),
+                              borderWidth: 1.8,
                             ),
                           ),
                         ),

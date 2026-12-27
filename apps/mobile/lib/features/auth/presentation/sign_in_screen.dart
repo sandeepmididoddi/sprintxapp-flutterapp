@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/glass_widgets.dart';
 import '../application/auth_providers.dart';
 import '../data/auth_repository.dart';
 
@@ -56,6 +57,47 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     return err.toString().replaceFirst('Bad state: ', '');
   }
 
+  Future<void> _routeAfterAuth(AuthUserSession session, AuthRepository repo) async {
+    if (session.onboardingCompleted) {
+      if (mounted) context.go('/home');
+      return;
+    }
+    final draft = ref.read(onboardingDraftProvider);
+    final persona = draft.primaryPersona;
+    // If user already chose a role right after Onboarding, persist it automatically!
+    if (persona != null) {
+      final rawName = (repo.currentDisplayName ?? '').trim();
+      final parts = rawName.isNotEmpty ? rawName.split(RegExp(r'\s+')) : <String>[];
+      final firstName = draft.firstName.isNotEmpty
+          ? draft.firstName
+          : (parts.isNotEmpty ? parts.first : 'SprintX');
+      final lastName = draft.lastName.isNotEmpty
+          ? draft.lastName
+          : (parts.length > 1 ? parts.sublist(1).join(' ') : 'Member');
+      final emailPrefix = (repo.currentEmail ?? _emailController.text).split('@').first;
+      final cleanPrefix = emailPrefix.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '').toLowerCase();
+      final username = draft.username.isNotEmpty
+          ? draft.username
+          : '${cleanPrefix.isNotEmpty ? cleanPrefix : 'sprintx'}_${DateTime.now().millisecondsSinceEpoch % 10000}';
+      try {
+        await repo.completeOnboarding(
+          firstName: firstName,
+          lastName: lastName,
+          username: username,
+          primaryPersona: persona,
+          phoneNumber: draft.phoneNumber,
+          dateOfBirth: draft.dateOfBirth,
+        );
+        if (!mounted) return;
+        context.go('/home');
+        return;
+      } catch (_) {
+        // Fall through to Choose Your Role screen so user can fix username/retry.
+      }
+    }
+    if (mounted) context.go('/onboarding/persona');
+  }
+
   Future<void> _openMobileOtpSheet() async {
     final repo = ref.read(authRepositoryProvider);
     if (!repo.isReady) {
@@ -75,7 +117,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       ),
     );
     if (!mounted || session == null) return;
-    context.go(session.onboardingCompleted ? '/home' : '/onboarding/persona');
+    await _routeAfterAuth(session, repo);
   }
 
   Future<void> _submit() async {
@@ -96,7 +138,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         password: _passwordController.text,
       );
       if (!mounted) return;
-      context.go(session.onboardingCompleted ? '/home' : '/onboarding/persona');
+      await _routeAfterAuth(session, repo);
     } catch (err) {
       _showMessage(_friendlyError(err));
     } finally {
@@ -117,7 +159,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     try {
       final session = await repo.signInWithGoogle();
       if (!mounted) return;
-      context.go(session.onboardingCompleted ? '/home' : '/onboarding/persona');
+      await _routeAfterAuth(session, repo);
     } catch (err) {
       _showMessage(_friendlyError(err));
     } finally {
@@ -234,7 +276,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           TextFormField(
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
-                            decoration: const InputDecoration(hintText: 'you@example.com'),
+                            decoration: const InputDecoration(
+                              hintText: 'you@example.com',
+                              prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
+                            ),
                             validator: (v) {
                               if (v == null || v.trim().isEmpty || !v.contains('@')) {
                                 return 'Enter a valid email address';
@@ -253,6 +298,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                             obscureText: _obscurePassword,
                             decoration: InputDecoration(
                               hintText: '••••••••',
+                              prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
                               suffixIcon: IconButton(
                                 onPressed: () =>
                                     setState(() => _obscurePassword = !_obscurePassword),
@@ -333,7 +379,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: _isLoading ? null : _signInWithGoogle,
-                    icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
+                    icon: const _GoogleGIcon(size: 20),
                     label: const Text('Continue with Google'),
                   ),
                   const SizedBox(height: 10),
@@ -343,25 +389,32 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: _isLoading ? null : _openMobileOtpSheet,
-                    icon: const Icon(Icons.sms_outlined, color: AppColors.primaryBlue),
+                    icon: const Icon(
+                      Icons.phonelink_lock_rounded,
+                      size: 20,
+                      color: AppColors.primaryBlue,
+                    ),
                     label: const Text('Continue with Mobile OTP'),
                   ),
-                  const SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Text("Don't Have an Account? "),
-                      TextButton(
-                        onPressed: () => context.push('/auth/register'),
-                        child: const Text(
-                          'Sign Up',
-                          style: TextStyle(
-                            color: AppColors.primaryBlue,
-                            fontWeight: FontWeight.w700,
+                  const SizedBox(height: 18),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 18),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text("Don't Have an Account? "),
+                        TextButton(
+                          onPressed: () => context.push('/auth/register'),
+                          child: const Text(
+                            'Sign Up',
+                            style: TextStyle(
+                              color: AppColors.primaryBlue,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -371,6 +424,54 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       ),
     );
   }
+}
+
+class _GoogleGIcon extends StatelessWidget {
+  const _GoogleGIcon({this.size = 20});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _GoogleGPainter(),
+    );
+  }
+}
+
+class _GoogleGPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    final stroke = s * 0.21;
+    final rect = Rect.fromLTWH(stroke / 2, stroke / 2, s - stroke, s - stroke);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+
+    // Red top arc
+    paint.color = const Color(0xFFEA4335);
+    canvas.drawArc(rect, -2.4, 1.85, false, paint);
+    // Yellow left arc
+    paint.color = const Color(0xFFFBBC05);
+    canvas.drawArc(rect, 2.35, 1.55, false, paint);
+    // Green bottom arc
+    paint.color = const Color(0xFF34A853);
+    canvas.drawArc(rect, 0.72, 1.65, false, paint);
+    // Blue right arc + horizontal bar
+    paint.color = const Color(0xFF4285F4);
+    canvas.drawArc(rect, -0.05, 0.80, false, paint);
+    canvas.drawLine(
+      Offset(s * 0.50, s * 0.50),
+      Offset(s * 0.98, s * 0.50),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _MobileOtpSheet extends StatefulWidget {
@@ -494,54 +595,141 @@ class _MobileOtpSheetState extends State<_MobileOtpSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final inputBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.24)),
+    );
+    final focusedBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: Color(0xFFA78BFA), width: 1.5),
+    );
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Sign In with Mobile OTP')),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                _codeSent
-                    ? 'Enter the 6-digit code sent to ${_phoneCtrl.text.trim()}.'
-                    : 'Enter your mobile number with country code to receive a one-time passcode.',
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: _phoneCtrl,
-                enabled: !_codeSent && !_busy,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Mobile Number',
-                  hintText: '+919876543210',
-                  prefixIcon: Icon(Icons.phone_outlined),
-                ),
-              ),
-              if (_codeSent) ...[
-                const SizedBox(height: 14),
-                TextField(
-                  controller: _otpCtrl,
-                  enabled: !_busy,
-                  keyboardType: TextInputType.number,
-                  maxLength: 6,
-                  decoration: const InputDecoration(
-                    labelText: '6-digit OTP',
-                    hintText: '123456',
-                    prefixIcon: Icon(Icons.pin_outlined),
+      backgroundColor: SprintXGlassColors.obsidian,
+      body: MeshGradientBackdrop(
+        forceDark: true,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded, color: Colors.white),
                   ),
                 ),
-              ],
-              if (_error != null) ...[
                 const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 13),
+                GlassContainer(
+                  forceDark: true,
+                  borderRadius: 28,
+                  blurSigma: 18,
+                  padding: const EdgeInsets.fromLTRB(22, 26, 22, 26),
+                  tintColor: const Color(0xFF0B0B16).withValues(alpha: 0.42),
+                  borderColor: Colors.white.withValues(alpha: 0.26),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 54,
+                          height: 54,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: const LinearGradient(
+                              colors: [
+                                SprintXGlassColors.sprintXPurple,
+                                SprintXGlassColors.electricBlue,
+                              ],
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.phonelink_lock_rounded,
+                            color: Colors.white,
+                            size: 26,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text(
+                        'Sign In with Mobile OTP',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        _codeSent
+                            ? 'Enter the 6-digit code sent to ${_phoneCtrl.text.trim()}.'
+                            : 'Enter your mobile number with country code to receive a one-time passcode.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white70, fontSize: 13),
+                      ),
+                      const SizedBox(height: 22),
+                      TextField(
+                        controller: _phoneCtrl,
+                        enabled: !_codeSent && !_busy,
+                        keyboardType: TextInputType.number,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: InputDecoration(
+                          labelText: 'Mobile Number',
+                          labelStyle: const TextStyle(color: Colors.white70),
+                          hintText: '+919876543210',
+                          hintStyle: const TextStyle(color: Colors.white38),
+                          prefixIcon: const Icon(
+                            Icons.phone_android_rounded,
+                            color: Color(0xFFC4B5FD),
+                          ),
+                          filled: true,
+                          fillColor: Colors.white.withValues(alpha: 0.08),
+                          enabledBorder: inputBorder,
+                          focusedBorder: focusedBorder,
+                          border: inputBorder,
+                        ),
+                      ),
+                      if (_codeSent) ...[
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: _otpCtrl,
+                          enabled: !_busy,
+                          keyboardType: TextInputType.number,
+                          maxLength: 6,
+                          style: const TextStyle(color: Colors.white, letterSpacing: 4),
+                          decoration: InputDecoration(
+                            labelText: '6-digit OTP',
+                            labelStyle: const TextStyle(color: Colors.white70),
+                            hintText: '123456',
+                            hintStyle: const TextStyle(color: Colors.white38),
+                            counterStyle: const TextStyle(color: Colors.white54),
+                            prefixIcon: const Icon(
+                              Icons.pin_outlined,
+                              color: Color(0xFF34D399),
+                            ),
+                            filled: true,
+                            fillColor: Colors.white.withValues(alpha: 0.08),
+                            enabledBorder: inputBorder,
+                            focusedBorder: focusedBorder,
+                            border: inputBorder,
+                          ),
+                        ),
+                      ],
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          _error!,
+                          style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 13),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-              ],
-              const Spacer(),
-              ElevatedButton(
+                const Spacer(),
+                ElevatedButton(
                 onPressed: _busy ? null : (_codeSent ? _verifyOtp : _sendOtp),
                 child: _busy
                     ? const SizedBox(
@@ -551,7 +739,8 @@ class _MobileOtpSheetState extends State<_MobileOtpSheet> {
                       )
                     : Text(_codeSent ? 'Verify & Sign In' : 'Send OTP'),
               ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

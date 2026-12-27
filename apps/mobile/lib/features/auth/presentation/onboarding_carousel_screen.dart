@@ -100,7 +100,7 @@ class _OnboardingCarouselScreenState extends State<OnboardingCarouselScreen> {
         curve: Curves.easeOutCubic,
       );
     } else {
-      context.go('/welcome');
+      context.go('/onboarding/persona');
     }
   }
 
@@ -151,7 +151,7 @@ class _OnboardingCarouselScreenState extends State<OnboardingCarouselScreen> {
                       ),
                     ),
                     TextButton(
-                      onPressed: () => context.go('/welcome'),
+                      onPressed: () => context.go('/onboarding/persona'),
                       child: const Text(
                         'Skip >>',
                         style: TextStyle(

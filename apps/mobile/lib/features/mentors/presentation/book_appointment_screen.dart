@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/glass_widgets.dart';
+import '../../../core/widgets/sprintx_avatar.dart';
 import '../domain/mentor_models.dart';
 import 'my_schedule_screen.dart';
 
@@ -224,17 +225,17 @@ class _BookAppointmentScreenState extends ConsumerState<BookAppointmentScreen> {
                       padding: const EdgeInsets.all(14),
                       child: Row(
                         children: [
-                          CircleAvatar(
+                          SprintXAvatar(
+                            name: mentor.name,
+                            role: 'Mentor',
+                            avatarKey: mentor.id == 'm1'
+                                ? 'mentor_m'
+                                : mentor.id == 'm2'
+                                    ? 'mentor_f'
+                                    : mentor.id == 'm3'
+                                        ? 'founder_m'
+                                        : 'student_f',
                             radius: 26,
-                            backgroundColor: mentor.coverColors.first,
-                            child: Text(
-                              mentor.avatarInitials,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
-                              ),
-                            ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(

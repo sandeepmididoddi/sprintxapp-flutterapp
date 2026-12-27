@@ -52,7 +52,7 @@ class _MicroStretchOverscrollState extends State<_MicroStretchOverscroll> {
         if (notification is OverscrollNotification) {
           final delta = notification.overscroll;
           if (delta != 0) {
-            final next = (_stretch + delta.abs() * 0.00010).clamp(0.0, 0.004);
+            final next = (_stretch + delta.abs() * 0.00012).clamp(0.0, 0.006);
             if (next != _stretch || (_fromTop != (delta < 0))) {
               setState(() {
                 _fromTop = delta < 0;

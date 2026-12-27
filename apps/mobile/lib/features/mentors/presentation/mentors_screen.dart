@@ -2,14 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/glass_widgets.dart';
+import '../../../core/widgets/sprintx_avatar.dart';
 import '../domain/mentor_models.dart';
 import 'book_appointment_screen.dart';
 import 'integrations_screen.dart';
 import 'my_schedule_screen.dart';
 
-/// Modern Liquid Glass Mentors Marketplace with smooth motion,
-/// expandable mentor details (Experience, Sprints, Collaborations),
-/// and guaranteed-visible Book Now CTA.
+enum _MentorSortMode {
+  recommended('Recommended'),
+  ratingDesc('Rating: High → Low'),
+  priceAsc('Price: Low → High'),
+  priceDesc('Price: High → Low'),
+  nearest('Nearest First');
+
+  const _MentorSortMode(this.label);
+  final String label;
+}
+
+/// Clean Liquid Glass Verified Mentors Marketplace:
+/// - Spacious header with Back, `Verified Mentors` title, and 3-dots `⋮` menu
+/// - Divided menu sheet: Bookings / Personal / Integrations / More
+/// - Expandable `About Mentor · Experience & Sprints` card
+/// - Guaranteed-visible `Book Now →` CTA and mixed live availability
 class MentorsScreen extends ConsumerStatefulWidget {
   const MentorsScreen({super.key});
 
@@ -20,19 +34,492 @@ class MentorsScreen extends ConsumerStatefulWidget {
 class _MentorsScreenState extends ConsumerState<MentorsScreen> {
   String _selectedFilter = 'All';
   String _query = '';
+  bool _searchExpanded = false;
   bool _bookmarkedOnly = false;
+  _MentorSortMode _sortMode = _MentorSortMode.recommended;
   final Set<String> _expandedIds = <String>{};
+  final TextEditingController _searchCtrl = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
 
-  static const _filters = [
-    'All',
-    'Top',
-    'Famous',
-    'Nearby',
-    'Known',
-    'Pitch Deck',
-    'Ideation',
-    'Investor Talk',
+  static const List<({String label, IconData icon})> _pillFilters = [
+    (label: 'All', icon: Icons.grid_view_rounded),
+    (label: 'Top', icon: Icons.star_rounded),
+    (label: 'Famous', icon: Icons.local_fire_department_rounded),
+    (label: 'Nearby', icon: Icons.location_on_rounded),
+    (label: 'Known', icon: Icons.handshake_rounded),
   ];
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searchExpanded = !_searchExpanded;
+      if (_searchExpanded) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocus.requestFocus());
+      } else {
+        _searchCtrl.clear();
+        _query = '';
+        _searchFocus.unfocus();
+      }
+    });
+  }
+
+  void _openMoreMenu() {
+    final state = ref.read(mentorsProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+        child: GlassContainer(
+          borderRadius: 28,
+          blurSigma: 22,
+          tintColor: isDark
+              ? const Color(0xFF0C0C18).withValues(alpha: 0.88)
+              : Colors.white.withValues(alpha: 0.88),
+          borderColor: isDark
+              ? Colors.white.withValues(alpha: 0.20)
+              : Colors.black.withValues(alpha: 0.08),
+          child: Material(
+            type: MaterialType.transparency,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        'Mentors Menu',
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const _MenuSectionLabel('BOOKINGS'),
+                    _MenuActionRow(
+                      icon: Icons.calendar_month_rounded,
+                      iconColor: const Color(0xFF10B981),
+                      title: 'My Schedule',
+                      subtitle: 'Upcoming sessions, Meet & Notion links',
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(builder: (_) => const MyScheduleScreen()),
+                        );
+                      },
+                    ),
+                    _MenuActionRow(
+                      icon: Icons.receipt_long_rounded,
+                      iconColor: const Color(0xFF0EA5E9),
+                      title: 'Booking History & Receipts',
+                      subtitle: '${state.bookings.length} records · INR summaries & refunds',
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _openBookingHistorySheet();
+                      },
+                    ),
+                    const Divider(height: 18),
+                    const _MenuSectionLabel('PERSONAL'),
+                    _MenuActionRow(
+                      icon: _bookmarkedOnly
+                          ? Icons.bookmark_rounded
+                          : Icons.bookmark_border_rounded,
+                      iconColor: const Color(0xFFEC4899),
+                      title: 'Saved Mentors',
+                      subtitle: _bookmarkedOnly
+                          ? 'Showing saved only (${state.bookmarkedIds.length}) — tap to clear'
+                          : '${state.bookmarkedIds.length} bookmarked mentor(s)',
+                      trailing: _bookmarkedOnly
+                          ? const Icon(Icons.check_circle_rounded, color: Color(0xFFEC4899), size: 20)
+                          : null,
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        setState(() => _bookmarkedOnly = !_bookmarkedOnly);
+                      },
+                    ),
+                    _MenuActionRow(
+                      icon: Icons.workspace_premium_rounded,
+                      iconColor: const Color(0xFFF59E0B),
+                      title: 'Become a Mentor',
+                      subtitle: 'Apply for verified badge (reviewed in Admin)',
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _openBecomeMentorSheet();
+                      },
+                    ),
+                    const Divider(height: 18),
+                    const _MenuSectionLabel('INTEGRATIONS'),
+                    _MenuActionRow(
+                      icon: Icons.extension_rounded,
+                      iconColor: const Color(0xFF6366F1),
+                      title: 'Connected Apps',
+                      subtitle: 'Google Calendar, Google Meet & Notion',
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(builder: (_) => const IntegrationsScreen()),
+                        );
+                      },
+                    ),
+                    const Divider(height: 18),
+                    const _MenuSectionLabel('MORE'),
+                    _MenuActionRow(
+                      icon: Icons.tune_rounded,
+                      iconColor: const Color(0xFF7C3AED),
+                      title: 'Sort & Filters',
+                      subtitle: 'Current: ${_sortMode.label}',
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _openSortSheet();
+                      },
+                    ),
+                    _MenuActionRow(
+                      icon: Icons.shield_outlined,
+                      iconColor: const Color(0xFF64748B),
+                      title: 'Refund & Help Policy',
+                      subtitle: '>24h full refund rule & safety guidelines',
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _openPolicyDialog();
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openBookingHistorySheet() {
+    final bookings = ref.read(mentorsProvider).bookings;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+          child: GlassContainer(
+            borderRadius: 26,
+            blurSigma: 20,
+            tintColor: isDark
+                ? const Color(0xFF0C0C18).withValues(alpha: 0.90)
+                : Colors.white.withValues(alpha: 0.90),
+            child: Material(
+              type: MaterialType.transparency,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Booking History & Receipts',
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 12),
+                      if (bookings.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 24),
+                          child: Center(child: Text('No mentor bookings yet.')),
+                        )
+                      else
+                        ...bookings.take(5).map((b) {
+                          final isRefunded = b.statusLabel == 'REFUNDED';
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.06)
+                                  : Colors.black.withValues(alpha: 0.04),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  isRefunded ? Icons.replay_rounded : Icons.check_circle_rounded,
+                                  color: isRefunded
+                                      ? const Color(0xFFF59E0B)
+                                      : const Color(0xFF10B981),
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${b.topic} · ${b.mentorName}',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${b.date.day}/${b.date.month}/${b.date.year} · ${b.timeLabel} · ${b.statusLabel}',
+                                        style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  '₹${b.amountInr}',
+                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      const SizedBox(height: 6),
+                      SizedBox(
+                        width: double.infinity,
+                        child: TextButton(
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(builder: (_) => const MyScheduleScreen()),
+                            );
+                          },
+                          child: const Text('Open Full Schedule →'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _openBecomeMentorSheet() {
+    final nameCtrl = TextEditingController();
+    final roleCtrl = TextEditingController();
+    final rateCtrl = TextEditingController(text: '1000');
+    final cityCtrl = TextEditingController(text: 'Hyderabad');
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            12,
+            0,
+            12,
+            MediaQuery.of(ctx).viewInsets.bottom + 16,
+          ),
+          child: GlassContainer(
+            borderRadius: 26,
+            blurSigma: 22,
+            tintColor: isDark
+                ? const Color(0xFF0C0C18).withValues(alpha: 0.92)
+                : Colors.white.withValues(alpha: 0.92),
+            child: Material(
+              type: MaterialType.transparency,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Become a Verified Mentor',
+                        style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Your application is reviewed in the Admin Console before earning the verified badge.',
+                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: nameCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Full Name / Expertise Title',
+                          prefixIcon: Icon(Icons.person_outline_rounded),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: roleCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Current Role & Company',
+                          prefixIcon: Icon(Icons.work_outline_rounded),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: rateCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Preferred Rate (₹/hr)',
+                                prefixText: '₹ ',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: cityCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'City',
+                                prefixIcon: Icon(Icons.location_on_outlined),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: () {
+                          final name = nameCtrl.text.trim();
+                          Navigator.of(ctx).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Application submitted${name.isNotEmpty ? ' for $name' : ''} — sent to Admin Approvals queue.',
+                              ),
+                            ),
+                          );
+                        },
+                        child: const Text('Submit for Verification'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _openSortSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+          child: GlassContainer(
+            borderRadius: 26,
+            blurSigma: 20,
+            tintColor: isDark
+                ? const Color(0xFF0C0C18).withValues(alpha: 0.90)
+                : Colors.white.withValues(alpha: 0.90),
+            child: Material(
+              type: MaterialType.transparency,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(10, 4, 10, 8),
+                        child: Text(
+                          'Sort Mentors',
+                          style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      ..._MentorSortMode.values.map((mode) {
+                        final selected = mode == _sortMode;
+                        return ListTile(
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          leading: Icon(
+                            selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                            color: selected ? const Color(0xFF7C3AED) : Colors.grey,
+                          ),
+                          title: Text(
+                            mode.label,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                            ),
+                          ),
+                          onTap: () {
+                            setState(() => _sortMode = mode);
+                            Navigator.of(ctx).pop();
+                          },
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _openPolicyDialog() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Refund & Mentorship Policy'),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('• More than 24 hrs before slot: Full refund + automatic slot release.'),
+            SizedBox(height: 6),
+            Text('• Within 24 hrs before slot: Non-refundable unless mentor cancels.'),
+            SizedBox(height: 6),
+            Text('• Mentor cancellation: Immediate full refund.'),
+            SizedBox(height: 6),
+            Text('• 1-on-1 Google Meet links & Notion session notes attach automatically after payment confirmation.'),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Got it')),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -64,16 +551,29 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
       }
     }).toList();
 
+    switch (_sortMode) {
+      case _MentorSortMode.ratingDesc:
+        filtered.sort((a, b) => b.rating.compareTo(a.rating));
+      case _MentorSortMode.priceAsc:
+        filtered.sort((a, b) => a.hourlyRateInr.compareTo(b.hourlyRateInr));
+      case _MentorSortMode.priceDesc:
+        filtered.sort((a, b) => b.hourlyRateInr.compareTo(a.hourlyRateInr));
+      case _MentorSortMode.nearest:
+        filtered.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+      case _MentorSortMode.recommended:
+        break;
+    }
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: MeshGradientBackdrop(
         child: SafeArea(
           child: CustomScrollView(
             slivers: [
-              // Modern spacious top header
+              // Spacious Header: Back + `Verified Mentors` + 3-dots `⋮` menu
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -81,6 +581,7 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
                         children: [
                           _GlassIconBtn(
                             icon: Icons.arrow_back_ios_new_rounded,
+                            tooltip: 'Back',
                             onTap: () => Navigator.of(context).pop(),
                           ),
                           const SizedBox(width: 12),
@@ -106,94 +607,201 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
                               ],
                             ),
                           ),
+                          const SizedBox(width: 8),
+                          _GlassIconBtn(
+                            icon: Icons.more_vert_rounded,
+                            tooltip: 'Menu',
+                            onTap: _openMoreMenu,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 16),
-                      // Sleek Search Pill
-                      GlassContainer(
-                        borderRadius: 22,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                        child: TextField(
-                          onChanged: (v) => setState(() => _query = v.trim()),
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            icon: Icon(Icons.search_rounded, size: 20, color: primary),
-                            hintText: 'Search mentors, city, pitch deck...',
-                            hintStyle: TextStyle(
-                              fontSize: 13.5,
-                              color: isDark ? Colors.white54 : Colors.black45,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      // Modern Quick Action Pills (replaces cramped top-bar icons)
+                      // Iconly-style Floating Pill Filter Bar + Detached Circular Search Button
                       Row(
                         children: [
                           Expanded(
-                            child: _QuickActionPill(
-                              icon: Icons.calendar_month_rounded,
-                              label: 'My Schedule',
-                              accent: const Color(0xFF10B981),
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const MyScheduleScreen(),
+                            child: GlassContainer(
+                              borderRadius: 32,
+                              blurSigma: 24,
+                              boxShadow: const [],
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                              tintColor: isDark
+                                  ? Colors.white.withValues(alpha: 0.05)
+                                  : Colors.white.withValues(alpha: 0.18),
+                              borderColor: isDark
+                                  ? Colors.white.withValues(alpha: 0.42)
+                                  : const Color(0xFF6D28D9).withValues(alpha: 0.28),
+                              child: SizedBox(
+                                height: 42,
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 220),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  child: _searchExpanded
+                                      ? Padding(
+                                          key: const ValueKey('search_input'),
+                                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                Icons.search_rounded,
+                                                size: 19,
+                                                color: primary,
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: TextField(
+                                                  controller: _searchCtrl,
+                                                  focusNode: _searchFocus,
+                                                  onChanged: (v) =>
+                                                      setState(() => _query = v.trim()),
+                                                  style: const TextStyle(fontSize: 13.5),
+                                                  decoration: InputDecoration(
+                                                    isDense: true,
+                                                    filled: false,
+                                                    border: InputBorder.none,
+                                                    enabledBorder: InputBorder.none,
+                                                    focusedBorder: InputBorder.none,
+                                                    disabledBorder: InputBorder.none,
+                                                    hintText: 'Search mentors, city, pitch deck...',
+                                                    hintStyle: TextStyle(
+                                                      fontSize: 13.5,
+                                                      color: isDark
+                                                          ? Colors.white54
+                                                          : Colors.black45,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        )
+                                      : SingleChildScrollView(
+                                          key: const ValueKey('filter_pills'),
+                                          scrollDirection: Axis.horizontal,
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: _pillFilters.map((f) {
+                                              final selected = f.label == _selectedFilter;
+                                              return GestureDetector(
+                                                onTap: () =>
+                                                    setState(() => _selectedFilter = f.label),
+                                                child: AnimatedContainer(
+                                                  duration: const Duration(milliseconds: 200),
+                                                  curve: Curves.easeOutCubic,
+                                                  padding: EdgeInsets.symmetric(
+                                                    horizontal: selected ? 14 : 11,
+                                                    vertical: 8,
+                                                  ),
+                                                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: selected
+                                                        ? (isDark
+                                                            ? Colors.white.withValues(alpha: 0.14)
+                                                            : Colors.white.withValues(alpha: 0.36))
+                                                        : Colors.transparent,
+                                                    borderRadius: BorderRadius.circular(24),
+                                                    border: selected
+                                                        ? Border.all(
+                                                            color: isDark
+                                                                ? Colors.white.withValues(alpha: 0.38)
+                                                                : const Color(0xFF6D28D9)
+                                                                    .withValues(alpha: 0.30),
+                                                          )
+                                                        : null,
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        f.icon,
+                                                        size: 19,
+                                                        color: selected
+                                                            ? (isDark
+                                                                ? Colors.white
+                                                                : Colors.black87)
+                                                            : (isDark
+                                                                ? Colors.white60
+                                                                : Colors.black54),
+                                                      ),
+                                                      if (selected) ...[
+                                                        const SizedBox(width: 6),
+                                                        Text(
+                                                          f.label,
+                                                          style: TextStyle(
+                                                            fontSize: 12.5,
+                                                            fontWeight: FontWeight.w700,
+                                                            color: isDark
+                                                                ? Colors.white
+                                                                : Colors.black87,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
+                                                ),
+                                              );
+                                            }).toList(),
+                                          ),
+                                        ),
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _QuickActionPill(
-                              icon: Icons.extension_rounded,
-                              label: 'Apps',
-                              accent: const Color(0xFF6366F1),
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const IntegrationsScreen(),
+                          const SizedBox(width: 10),
+                          // Detached Liquid Glass Circular Search / Close Button
+                          InkWell(
+                            onTap: _toggleSearch,
+                            customBorder: const CircleBorder(),
+                            child: GlassContainer(
+                              borderRadius: 28,
+                              blurSigma: 24,
+                              boxShadow: const [],
+                              tintColor: _searchExpanded
+                                  ? const Color(0xFFEF4444).withValues(alpha: isDark ? 0.22 : 0.14)
+                                  : const Color(0xFF7C3AED).withValues(alpha: isDark ? 0.28 : 0.16),
+                              borderColor: _searchExpanded
+                                  ? const Color(0xFFEF4444).withValues(alpha: isDark ? 0.65 : 0.48)
+                                  : (isDark
+                                      ? Colors.white.withValues(alpha: 0.42)
+                                      : const Color(0xFF6D28D9).withValues(alpha: 0.34)),
+                              child: SizedBox(
+                                width: 52,
+                                height: 52,
+                                child: Icon(
+                                  _searchExpanded ? Icons.close_rounded : Icons.search_rounded,
+                                  color: _searchExpanded
+                                      ? const Color(0xFFEF4444)
+                                      : (isDark ? Colors.white : const Color(0xFF5B21B6)),
+                                  size: 22,
                                 ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          _QuickActionPill(
-                            icon: _bookmarkedOnly
-                                ? Icons.bookmark_rounded
-                                : Icons.bookmark_border_rounded,
-                            label: 'Saved',
-                            accent: _bookmarkedOnly
-                                ? const Color(0xFFEC4899)
-                                : const Color(0xFF64748B),
-                            active: _bookmarkedOnly,
-                            onTap: () => setState(() => _bookmarkedOnly = !_bookmarkedOnly),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 14),
-                      // Filter chips
-                      SizedBox(
-                        height: 36,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: _filters.length,
-                          separatorBuilder: (_, _) => const SizedBox(width: 8),
-                          itemBuilder: (context, idx) {
-                            final f = _filters[idx];
-                            final selected = f == _selectedFilter;
-                            return ChoiceChip(
-                              label: Text(
-                                f,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                                ),
+                      if (_bookmarkedOnly || _sortMode != _MentorSortMode.recommended) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            if (_bookmarkedOnly)
+                              InputChip(
+                                label: const Text('Saved only', style: TextStyle(fontSize: 11.5)),
+                                onDeleted: () => setState(() => _bookmarkedOnly = false),
                               ),
-                              selected: selected,
-                              onSelected: (_) => setState(() => _selectedFilter = f),
-                            );
-                          },
+                            if (_sortMode != _MentorSortMode.recommended)
+                              InputChip(
+                                label: Text(
+                                  'Sort: ${_sortMode.label}',
+                                  style: const TextStyle(fontSize: 11.5),
+                                ),
+                                onDeleted: () =>
+                                    setState(() => _sortMode = _MentorSortMode.recommended),
+                              ),
+                          ],
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -212,7 +820,6 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
                       final mentor = filtered[idx];
                       final bookmarked = state.bookmarkedIds.contains(mentor.id);
                       final expanded = _expandedIds.contains(mentor.id);
-                      // Lightweight staggered entrance animation
                       return TweenAnimationBuilder<double>(
                         duration: Duration(milliseconds: 280 + (idx * 70)),
                         curve: Curves.easeOutCubic,
@@ -259,76 +866,101 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
   }
 }
 
-class _GlassIconBtn extends StatelessWidget {
-  const _GlassIconBtn({required this.icon, required this.onTap});
+class _MenuSectionLabel extends StatelessWidget {
+  const _MenuSectionLabel(this.text);
 
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: GlassContainer(
-        borderRadius: 14,
-        padding: const EdgeInsets.all(10),
-        child: Icon(icon, size: 18),
-      ),
-    );
-  }
-}
-
-class _QuickActionPill extends StatelessWidget {
-  const _QuickActionPill({
-    required this.icon,
-    required this.label,
-    required this.accent,
-    required this.onTap,
-    this.active = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color accent;
-  final VoidCallback onTap;
-  final bool active;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: GlassContainer(
-        borderRadius: 16,
-        tintColor: active ? accent.withValues(alpha: 0.20) : null,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: accent),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: active ? accent : (isDark ? Colors.white : Colors.black87),
-              ),
-            ),
-          ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.9,
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.50),
         ),
       ),
     );
   }
 }
 
-/// Upgraded Liquid Glass Mentor Card with guaranteed Book Now CTA
-/// and smooth expandable "Details about Mentor" section.
+class _MenuActionRow extends StatelessWidget {
+  const _MenuActionRow({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      leading: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: iconColor.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(11),
+        ),
+        child: Icon(icon, color: iconColor, size: 19),
+      ),
+      title: Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+      subtitle: Text(
+        subtitle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 11.5),
+      ),
+      trailing: trailing ?? const Icon(Icons.chevron_right_rounded, size: 18),
+      onTap: onTap,
+    );
+  }
+}
+
+class _GlassIconBtn extends StatelessWidget {
+  const _GlassIconBtn({
+    required this.icon,
+    required this.onTap,
+    this.tooltip,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final btn = InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: GlassContainer(
+        borderRadius: 14,
+        padding: const EdgeInsets.all(10),
+        child: Icon(icon, size: 19),
+      ),
+    );
+    return tooltip != null ? Tooltip(message: tooltip!, child: btn) : btn;
+  }
+}
+
+/// Upgraded Liquid Glass Mentor Card with guaranteed Book Now CTA,
+/// clean `Top Mentor` badge (no internal fee leak), and crisp one-line expand toggle.
 class _MentorProfileCard extends StatelessWidget {
   const _MentorProfileCard({
     required this.mentor,
@@ -420,21 +1052,22 @@ class _MentorProfileCard extends StatelessWidget {
                           shape: BoxShape.circle,
                           color: Colors.white,
                         ),
-                        child: CircleAvatar(
+                        child: SprintXAvatar(
+                          name: mentor.name,
+                          role: mentor.id == 'm2' || mentor.id == 'm4' ? 'Investor' : 'Mentor',
+                          avatarKey: mentor.id == 'm1'
+                              ? 'mentor_m'
+                              : mentor.id == 'm2'
+                                  ? 'mentor_f'
+                                  : mentor.id == 'm3'
+                                      ? 'founder_m'
+                                      : 'student_f',
                           radius: 25,
-                          backgroundColor: mentor.coverColors.first,
-                          child: Text(
-                            mentor.avatarInitials,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15,
-                            ),
-                          ),
+                          borderColor: Colors.transparent,
+                          borderWidth: 0,
                         ),
                       ),
                       const SizedBox(width: 10),
-                      // Live availability status badge
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                         decoration: BoxDecoration(
@@ -493,18 +1126,18 @@ class _MentorProfileCard extends StatelessWidget {
                     ),
                     if (mentor.isVerified) ...[
                       const SizedBox(width: 6),
-                      const Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 18),
+                      const Icon(Icons.verified_rounded, color: Color(0xFF16A34A), size: 18),
                     ],
                     const Spacer(),
                     if (mentor.isTopFeatured)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF59E0B).withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Text(
-                          'Top · 15%',
+                          'Top Mentor',
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w800,
@@ -545,7 +1178,7 @@ class _MentorProfileCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                // Expandable "Details about Mentor" toggle
+                // Crisp one-line expandable details toggle
                 InkWell(
                   onTap: onToggleExpand,
                   borderRadius: BorderRadius.circular(14),
@@ -563,7 +1196,9 @@ class _MentorProfileCard extends StatelessWidget {
                         const SizedBox(width: 8),
                         const Expanded(
                           child: Text(
-                            'Details about Mentor (Experience · Sprints · Collabs)',
+                            'About Mentor · Experience & Sprints',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -583,7 +1218,6 @@ class _MentorProfileCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                // Smooth expandable body
                 AnimatedSize(
                   duration: const Duration(milliseconds: 260),
                   curve: Curves.easeOutCubic,
@@ -634,12 +1268,7 @@ class _MentorProfileCard extends StatelessWidget {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         const Text('• ', style: TextStyle(fontWeight: FontWeight.w800)),
-                                        Expanded(
-                                          child: Text(
-                                            s,
-                                            style: const TextStyle(fontSize: 12),
-                                          ),
-                                        ),
+                                        Expanded(child: Text(s, style: const TextStyle(fontSize: 12))),
                                       ],
                                     ),
                                   ),
@@ -683,16 +1312,23 @@ class _MentorProfileCard extends StatelessWidget {
                       : const SizedBox.shrink(),
                 ),
                 const SizedBox(height: 12),
-                // Tools row
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     if (mentor.tools.contains('google_meet'))
-                      const _ToolChip(icon: Icons.videocam_rounded, label: 'Meet', color: Color(0xFF10B981)),
+                      const _ToolChip(
+                        icon: Icons.videocam_rounded,
+                        label: 'Meet',
+                        color: Color(0xFF10B981),
+                      ),
                     if (mentor.tools.contains('google_calendar'))
-                      const _ToolChip(icon: Icons.calendar_month_rounded, label: 'Calendar', color: Color(0xFF2563EB)),
+                      const _ToolChip(
+                        icon: Icons.calendar_month_rounded,
+                        label: 'Calendar',
+                        color: Color(0xFF2563EB),
+                      ),
                     if (mentor.tools.contains('notion'))
                       _ToolChip(
                         icon: Icons.description_rounded,
@@ -702,7 +1338,6 @@ class _MentorProfileCard extends StatelessWidget {
                   ],
                 ),
                 const Divider(height: 22),
-                // Guaranteed-visible Pricing + Book Now row (zero overflow!)
                 Row(
                   children: [
                     _StatItem(top: '★ ${mentor.rating}', bottom: '${mentor.sessionsCount} sessions'),
@@ -770,10 +1405,7 @@ class _DetailSectionTitle extends StatelessWidget {
       children: [
         Icon(icon, size: 15, color: const Color(0xFF7C3AED)),
         const SizedBox(width: 5),
-        Text(
-          title,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-        ),
+        Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
       ],
     );
   }

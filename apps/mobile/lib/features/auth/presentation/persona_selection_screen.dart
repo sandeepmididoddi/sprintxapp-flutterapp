@@ -54,13 +54,11 @@ class _PersonaSelectionScreenState extends ConsumerState<PersonaSelectionScreen>
     if (persona == null) return;
 
     final repo = ref.read(authRepositoryProvider);
-    if (!repo.isReady) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Selected "$persona". Enable Firebase on this platform to submit.'),
-        ),
-      );
-      context.go('/home');
+    // When arriving straight after Onboarding (before Sign In / Register),
+    // save the selected role in draft state and proceed to Welcome.
+    // Once the user signs in (Google / Email / OTP), their role is persisted automatically.
+    if (!repo.isReady || !repo.isSignedIn) {
+      context.go('/welcome');
       return;
     }
 

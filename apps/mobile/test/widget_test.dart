@@ -30,6 +30,12 @@ void main() {
     await tester.tap(find.text('Skip >>'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Choose Your Role'), findsOneWidget);
+    await tester.tap(find.text('Founder'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
     expect(find.text('Welcome To SprintX'), findsOneWidget);
     expect(find.text('Register'), findsOneWidget);
     expect(find.text('Sign In'), findsOneWidget);
@@ -43,6 +49,10 @@ void main() {
     await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Skip >>'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Founder'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sign In'));
     await tester.pumpAndSettle();

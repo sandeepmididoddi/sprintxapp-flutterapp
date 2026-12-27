@@ -306,8 +306,10 @@ const List<MentorProfileItem> kSeedMentors = [
 
 /// Returns whether a mentor has open slots, is fully booked, or unavailable on [date].
 MentorDayAvailability getMentorDayAvailability(DateTime date, MentorProfileItem mentor) {
-  // Demo rule: Sundays or every 5th day => Not available today
-  if (date.weekday == DateTime.sunday || (date.day + mentor.id.hashCode) % 6 == 0) {
+  // Realistic staggered weekly off-days so some mentors are Available today (green)
+  // while others show "Not available today" (gray).
+  final offSeed = mentor.id.codeUnits.fold<int>(0, (a, b) => a + b);
+  if ((date.day + offSeed) % 5 == 0) {
     return MentorDayAvailability.unavailable;
   }
   final slots = generateSlotsForDay(date, MentorBookingType.hourly, mentorId: mentor.id);
@@ -320,7 +322,8 @@ List<MentorSlotItem> generateSlotsForDay(
   MentorBookingType type, {
   String mentorId = 'm1',
 }) {
-  if (date.weekday == DateTime.sunday || (date.day + mentorId.hashCode) % 6 == 0) {
+  final offSeed = mentorId.codeUnits.fold<int>(0, (a, b) => a + b);
+  if ((date.day + offSeed) % 5 == 0) {
     return const [];
   }
   if (type == MentorBookingType.fullDay) {

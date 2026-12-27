@@ -41,6 +41,12 @@ class AuthRepository {
 
   bool get isReady => _firebaseReady;
 
+  bool get isSignedIn => _firebaseReady && _auth.currentUser != null;
+
+  String? get currentDisplayName => _firebaseReady ? _auth.currentUser?.displayName : null;
+
+  String? get currentEmail => _firebaseReady ? _auth.currentUser?.email : null;
+
   FirebaseAuth get _auth {
     if (!_firebaseReady) {
       throw StateError(

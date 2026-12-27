@@ -23,6 +23,7 @@ from app.schemas.identity import (
 SELF_ASSIGNABLE_PERSONA_ROLE_MAP: dict[str, str] = {
     "Founder": "founder",
     "Investor": "investor",
+    "Mentor": "mentor",
     "Venture Capitalist (VC)": "investor",
     "Angel Investor": "investor",
     "Entrepreneur": "founder",

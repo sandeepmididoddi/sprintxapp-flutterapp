@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/sprintx_avatar.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../application/social_providers.dart';
@@ -293,30 +294,40 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     bottom: 8,
                     child: Stack(
                       children: [
-                        Container(
-                          width: 108,
-                          height: 108,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white,
-                            border: Border.all(color: _kFigmaGreenRing, width: 3.5),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.08),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: CircleAvatar(
-                            backgroundColor: const Color(0xFFF1F5F9),
-                            child: Text(
-                              displayName.substring(0, 1).toUpperCase(),
-                              style: const TextStyle(
-                                fontSize: 38,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textSecondary,
-                              ),
+                        GestureDetector(
+                          onTap: () async {
+                            final chosen = await showSprintXAvatarPickerSheet(
+                              context,
+                              currentName: displayName,
+                              currentRole: persona,
+                              currentAvatarKey: draft.avatarKey,
+                            );
+                            if (chosen != null) {
+                              ref.read(onboardingDraftProvider.notifier).selectAvatar(chosen);
+                            }
+                          },
+                          child: Container(
+                            width: 108,
+                            height: 108,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white,
+                              border: Border.all(color: _kFigmaGreenRing, width: 3.5),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.08),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: SprintXAvatar(
+                              name: displayName,
+                              role: persona,
+                              avatarKey: draft.avatarKey,
+                              radius: 50,
+                              borderColor: Colors.transparent,
+                              borderWidth: 0,
                             ),
                           ),
                         ),
@@ -324,7 +335,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           right: 4,
                           bottom: 4,
                           child: InkWell(
-                            onTap: _openEditProfile,
+                            onTap: () async {
+                              final chosen = await showSprintXAvatarPickerSheet(
+                                context,
+                                currentName: displayName,
+                                currentRole: persona,
+                                currentAvatarKey: draft.avatarKey,
+                              );
+                              if (chosen != null) {
+                                ref.read(onboardingDraftProvider.notifier).selectAvatar(chosen);
+                              }
+                            },
                             child: Container(
                               width: 28,
                               height: 28,

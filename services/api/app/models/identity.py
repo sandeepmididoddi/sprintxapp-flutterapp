@@ -40,12 +40,14 @@ DEFAULT_ROLE_DESCRIPTIONS: dict[str, str] = {
     "recruiter": "Talent recruiter persona",
     "organizer": "Event organizer",
     "moderator": "Trust & safety moderator",
+    "mentor": "Verified ecosystem mentor",
     "admin": "Platform administrator",
 }
 
 FIGMA_PERSONAS: tuple[str, ...] = (
     "Founder",
     "Investor",
+    "Mentor",
     "Venture Capitalist (VC)",
     "Angel Investor",
     "Accelerator/Incubator",
