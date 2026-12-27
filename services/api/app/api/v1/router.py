@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.admin import router as admin_router
+from app.api.v1.admin_ops import router as admin_ops_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.comm import router as comm_router
 from app.api.v1.ecosystem import router as ecosystem_router
@@ -24,3 +25,4 @@ api_v1_router.include_router(events_router)
 api_v1_router.include_router(mentors_router)
 api_v1_router.include_router(integrations_router)
 api_v1_router.include_router(admin_router)
+api_v1_router.include_router(admin_ops_router)

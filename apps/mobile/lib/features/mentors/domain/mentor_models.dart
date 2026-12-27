@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/services/live_sync_service.dart';
 
 enum MentorBookingType { hourly, fullDay }
 
@@ -65,6 +69,8 @@ class MentorProfileItem {
     int? hourlyRateInr,
     int? dailyRateInr,
     String? availabilityLabel,
+    bool? isVerified,
+    bool? isTopFeatured,
   }) {
     return MentorProfileItem(
       id: id,
@@ -78,8 +84,8 @@ class MentorProfileItem {
       durationLabel: durationLabel,
       hourlyRateInr: hourlyRateInr ?? this.hourlyRateInr,
       dailyRateInr: dailyRateInr ?? this.dailyRateInr,
-      isVerified: isVerified,
-      isTopFeatured: isTopFeatured,
+      isVerified: isVerified ?? this.isVerified,
+      isTopFeatured: isTopFeatured ?? this.isTopFeatured,
       isKnown: isKnown,
       distanceKm: distanceKm,
       specialties: specialties,
@@ -350,31 +356,47 @@ class MentorsState {
     required this.bookmarkedIds,
     required this.bookings,
     required this.apps,
+    this.pilotMaxBookingsPerDay = 3,
+    this.lastAnnouncement,
   });
 
   final List<MentorProfileItem> mentors;
   final Set<String> bookmarkedIds;
   final List<MentorBookingRecord> bookings;
   final List<ConnectedAppState> apps;
+  final int pilotMaxBookingsPerDay;
+  final String? lastAnnouncement;
 
   MentorsState copyWith({
     List<MentorProfileItem>? mentors,
     Set<String>? bookmarkedIds,
     List<MentorBookingRecord>? bookings,
     List<ConnectedAppState>? apps,
+    int? pilotMaxBookingsPerDay,
+    String? lastAnnouncement,
   }) {
     return MentorsState(
       mentors: mentors ?? this.mentors,
       bookmarkedIds: bookmarkedIds ?? this.bookmarkedIds,
       bookings: bookings ?? this.bookings,
       apps: apps ?? this.apps,
+      pilotMaxBookingsPerDay: pilotMaxBookingsPerDay ?? this.pilotMaxBookingsPerDay,
+      lastAnnouncement: lastAnnouncement ?? this.lastAnnouncement,
     );
   }
 }
 
 class MentorsNotifier extends Notifier<MentorsState> {
+  StreamSubscription<LiveSyncEvent>? _liveSub;
+
   @override
-  MentorsState build() => MentorsState(
+  MentorsState build() {
+    final live = ref.watch(liveSyncProvider);
+    _liveSub?.cancel();
+    _liveSub = live.events.listen(_handleLiveEvent);
+    ref.onDispose(() => _liveSub?.cancel());
+
+    return MentorsState(
         mentors: kSeedMentors,
         bookmarkedIds: {'m1'},
         bookings: [
@@ -440,6 +462,43 @@ class MentorsNotifier extends Notifier<MentorsState> {
           ),
         ],
       );
+  }
+
+  void _handleLiveEvent(LiveSyncEvent event) {
+    if (event.type == 'mentor.updated') {
+      final id = event.payload['id']?.toString() ?? event.payload['mentor_id']?.toString();
+      if (id == null) return;
+      final hr = (event.payload['hourly_inr'] ?? event.payload['hourly']) as num?;
+      final dy = (event.payload['daily_inr'] ?? event.payload['daily']) as num?;
+      final top = event.payload['top'] as bool? ?? event.payload['is_featured_famous'] as bool?;
+      final verified = event.payload['verified'] as bool? ?? event.payload['is_verified'] as bool?;
+      final updated = state.mentors.map((m) {
+        if (m.id != id) return m;
+        return m.copyWith(
+          hourlyRateInr: hr?.toInt() ?? m.hourlyRateInr,
+          dailyRateInr: dy?.toInt() ?? m.dailyRateInr,
+          isTopFeatured: top ?? m.isTopFeatured,
+          isVerified: verified ?? m.isVerified,
+        );
+      }).toList();
+      state = state.copyWith(mentors: updated);
+    } else if (event.type == 'settings.updated') {
+      final cap = event.payload['pilot_max_bookings_per_user_day'] as num?;
+      if (cap != null) {
+        state = state.copyWith(pilotMaxBookingsPerDay: cap.toInt());
+      }
+    } else if (event.type == 'booking.refunded') {
+      final id = event.payload['booking_id']?.toString();
+      if (id != null) {
+        cancelBooking(id);
+      }
+    } else if (event.type == 'announcement') {
+      final msg = event.payload['message']?.toString();
+      if (msg != null && msg.isNotEmpty) {
+        state = state.copyWith(lastAnnouncement: msg);
+      }
+    }
+  }
 
   void toggleBookmark(String mentorId) {
     final next = Set<String>.from(state.bookmarkedIds);
@@ -469,7 +528,7 @@ class MentorsNotifier extends Notifier<MentorsState> {
           b.date.month == today.month &&
           b.date.day == today.day;
     }).length;
-    return activeToday < 3;
+    return activeToday < state.pilotMaxBookingsPerDay;
   }
 
   MentorBookingRecord addBooking({

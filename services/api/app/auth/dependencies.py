@@ -64,3 +64,6 @@ def require_roles(*allowed_roles: str) -> Callable[..., User]:
         return user
 
     return _checker
+
+
+AdminUserDep = Annotated[User, Depends(require_roles("admin", "ADMIN", "super_admin"))]

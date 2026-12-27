@@ -1,5 +1,14 @@
 """SQLAlchemy ORM models package."""
 
+from app.models.admin_ops import (
+    ArchivedUserSnapshot,
+    DiscountKind,
+    ModerationAction,
+    OfferDiscount,
+    OfferScope,
+    PolicyDocument,
+    UserModerationAudit,
+)
 from app.models.comm import (
     Conversation,
     ConversationMember,
@@ -76,7 +85,14 @@ from app.models.social import (
 )
 
 __all__ = [
+    "ArchivedUserSnapshot",
     "AuditLog",
+    "DiscountKind",
+    "ModerationAction",
+    "OfferDiscount",
+    "OfferScope",
+    "PolicyDocument",
+    "UserModerationAudit",
     "Booking",
     "BookingStatus",
     "Comment",

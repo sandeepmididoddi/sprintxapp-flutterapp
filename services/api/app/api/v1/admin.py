@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect, st
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from app.auth.dependencies import CurrentUserDep, DbSessionDep
+from app.auth.dependencies import AdminUserDep, DbSessionDep
 from app.core.config import get_settings
 from app.models.ecosystem import Hub
 from app.models.events import Event
@@ -62,7 +62,7 @@ def _effective_settings() -> dict[str, int]:
 
 @router.get("/overview")
 async def get_admin_overview(
-    _: CurrentUserDep, session: DbSessionDep
+    _: AdminUserDep, session: DbSessionDep
 ) -> dict[str, Any]:
     users_count = (await session.execute(select(func.count(User.id)))).scalar_one()
     mentors_count = (await session.execute(select(func.count(MentorProfile.id)))).scalar_one()
@@ -96,13 +96,13 @@ async def get_admin_overview(
 
 
 @router.get("/settings")
-async def get_admin_settings(_: CurrentUserDep) -> dict[str, int]:
+async def get_admin_settings(_: AdminUserDep) -> dict[str, int]:
     return _effective_settings()
 
 
 @router.patch("/settings")
 async def update_admin_settings(
-    payload: AdminSettingsPayload, _: CurrentUserDep
+    payload: AdminSettingsPayload, _: AdminUserDep
 ) -> dict[str, Any]:
     _runtime_settings["pilot_max_bookings_per_user_day"] = payload.pilot_max_bookings_per_user_day
     _runtime_settings["mentor_commission_top_percent"] = payload.mentor_commission_top_percent
@@ -119,7 +119,7 @@ async def update_admin_settings(
 async def manage_mentor(
     mentor_id: uuid.UUID,
     payload: AdminMentorUpdateRequest,
-    _: CurrentUserDep,
+    _: AdminUserDep,
     session: DbSessionDep,
 ) -> dict[str, Any]:
     mentor = await session.get(MentorProfile, mentor_id)
@@ -153,10 +153,33 @@ async def manage_mentor(
 
 @router.post("/broadcast")
 async def broadcast_live_event(
-    body: AdminBroadcastRequest, _: CurrentUserDep
+    body: AdminBroadcastRequest, _: AdminUserDep
 ) -> dict[str, Any]:
     sent = await live_hub.broadcast(body.event_type, body.payload)
     return {"status": "broadcasted", "notified_clients": sent}
+
+
+@router.post("/local-sync")
+async def local_dev_broadcast(body: AdminBroadcastRequest) -> dict[str, Any]:
+    """Local-only dev relay so apps/admin (:8081) pushes live WS updates to :8080."""
+    if get_settings().environment != "local":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    if body.event_type == "settings.updated" and isinstance(body.payload, dict):
+        for key in (
+            "pilot_max_bookings_per_user_day",
+            "mentor_commission_top_percent",
+            "mentor_commission_standard_percent",
+            "mentor_cancel_refund_hours",
+        ):
+            if key in body.payload and isinstance(body.payload[key], int):
+                _runtime_settings[key] = body.payload[key]
+    sent = await live_hub.broadcast(body.event_type, body.payload)
+    return {
+        "status": "broadcasted",
+        "event_type": body.event_type,
+        "notified_clients": sent,
+        "live_ws_clients": live_hub.client_count,
+    }
 
 
 @router.websocket("/ws/live")
@@ -176,7 +199,12 @@ async def admin_live_websocket(ws: WebSocket) -> None:
         while True:
             text = await ws.receive_text()
             if text.strip().lower() == "ping":
-                await ws.send_text('{"type":"pong"}')
+                await ws.send_json(
+                    {
+                        "type": "pong",
+                        "payload": {"live_ws_clients": live_hub.client_count},
+                    }
+                )
     except WebSocketDisconnect:
         await live_hub.disconnect(ws)
     except Exception:

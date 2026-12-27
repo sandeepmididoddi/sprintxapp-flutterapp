@@ -61,7 +61,14 @@ class Settings(BaseSettings):
     def notion_oauth_configured(self) -> bool:
         return bool(self.notion_client_id and self.notion_client_secret)
 
-    cors_origins: list[str] = ["http://localhost:3000", "http://localhost:3001"]
+    cors_origins: list[str] = [
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://localhost:8080",
+        "http://127.0.0.1:8080",
+        "http://localhost:8081",
+        "http://127.0.0.1:8081",
+    ]
 
     @field_validator("cors_origins", mode="before")
     @classmethod
