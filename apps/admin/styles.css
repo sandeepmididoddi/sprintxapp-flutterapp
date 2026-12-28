@@ -887,6 +887,159 @@ body:not(.light-mode) .verified-3d-wrap { color: #4ade80; }
   }
 }
 
+/* ---- Phase 8: Mentor KYC Review Drawer & Email Outbox ---- */
+.approval-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.kyc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(124, 58, 237, 0.10);
+  color: #6d28d9;
+}
+body:not(.light-mode) .kyc-chip {
+  background: rgba(167, 139, 250, 0.16);
+  color: #c4b5fd;
+}
+.drawer-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(4px);
+  z-index: 900;
+  display: flex;
+  justify-content: flex-end;
+}
+.kyc-drawer {
+  width: min(500px, 95vw);
+  height: 100vh;
+  overflow-y: auto;
+  padding: 22px 22px 28px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(24px);
+  border-left: 1px solid rgba(124, 58, 237, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+body:not(.light-mode) .kyc-drawer {
+  background: rgba(14, 14, 26, 0.94);
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+.drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.drawer-section {
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: rgba(124, 58, 237, 0.05);
+  border: 1px solid rgba(124, 58, 237, 0.14);
+}
+body:not(.light-mode) .drawer-section {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.drawer-section h4 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.72;
+}
+.kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  font-size: 12.5px;
+}
+.kv-label {
+  display: block;
+  font-size: 10.5px;
+  opacity: 0.65;
+  margin-bottom: 2px;
+}
+.check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.check-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #16a34a;
+}
+.drawer-textarea {
+  width: 100%;
+  min-height: 76px;
+  border-radius: 12px;
+  border: 1px solid rgba(124, 58, 237, 0.24);
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.75);
+  color: inherit;
+  resize: vertical;
+}
+body:not(.light-mode) .drawer-textarea {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.btn-green:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.email-pre {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.05);
+  font-size: 12px;
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+body:not(.light-mode) .email-pre {
+  background: rgba(255, 255, 255, 0.07);
+}
+.setup-pill {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  margin-left: 6px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+.setup-pill.live {
+  background: rgba(16, 185, 129, 0.16);
+  color: #047857;
+}
 @media (max-width: 860px) {
   .portal-shell {
     grid-template-columns: 1fr;

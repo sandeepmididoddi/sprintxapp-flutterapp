@@ -11,6 +11,7 @@ from app.api.v1.events import router as events_router
 from app.api.v1.health import router as health_router
 from app.api.v1.integrations import router as integrations_router
 from app.api.v1.memberships import router as memberships_router
+from app.api.v1.mentor_applications import router as mentor_applications_router
 from app.api.v1.mentors import router as mentors_router
 from app.api.v1.payments import router as payments_router
 from app.api.v1.social import router as social_router
@@ -24,6 +25,7 @@ api_v1_router.include_router(social_router)
 api_v1_router.include_router(comm_router)
 api_v1_router.include_router(ecosystem_router)
 api_v1_router.include_router(events_router)
+api_v1_router.include_router(mentor_applications_router)
 api_v1_router.include_router(mentors_router)
 api_v1_router.include_router(memberships_router)
 api_v1_router.include_router(payments_router)

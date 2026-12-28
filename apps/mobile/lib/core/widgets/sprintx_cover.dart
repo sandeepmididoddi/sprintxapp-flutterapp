@@ -137,6 +137,23 @@ SprintXCoverPreset resolveSprintXCover(String? key) {
   return kSprintXCoverPresets[4]; // Cyan Wave default
 }
 
+/// Returns clean gradient-only wave colors (zero 3D gem artwork) for compact
+/// Mentor / Role cards. Uses the user's live profile `preferredCoverKey` when
+/// provided, or assigns one of the 6 gradient wave `themes` deterministically.
+List<Color> resolveWaveCoverColors({
+  required String seedId,
+  String? preferredCoverKey,
+}) {
+  if (preferredCoverKey != null && preferredCoverKey.isNotEmpty) {
+    return resolveSprintXCover(preferredCoverKey).gradientColors;
+  }
+  final waveThemes = kSprintXCoverPresets
+      .where((p) => p.category == SprintXCoverCategory.themes)
+      .toList();
+  final idx = seedId.codeUnits.fold<int>(0, (acc, c) => acc + c) % waveThemes.length;
+  return waveThemes[idx].gradientColors;
+}
+
 class _CoverWaveClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {

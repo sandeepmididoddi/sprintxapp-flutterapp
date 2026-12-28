@@ -173,6 +173,13 @@ async def local_dev_broadcast(body: AdminBroadcastRequest) -> dict[str, Any]:
         ):
             if key in body.payload and isinstance(body.payload[key], int):
                 _runtime_settings[key] = body.payload[key]
+    elif body.event_type == "mentor.application.submitted" and isinstance(body.payload, dict):
+        live_hub.add_local_approval(dict(body.payload))
+    elif body.event_type == "approval.updated" and isinstance(body.payload, dict):
+        item_id = body.payload.get("id")
+        new_status = body.payload.get("status")
+        if isinstance(item_id, str) and isinstance(new_status, str):
+            live_hub.update_local_approval(item_id, new_status)
     sent = await live_hub.broadcast(body.event_type, body.payload)
     return {
         "status": "broadcasted",
@@ -193,6 +200,7 @@ async def admin_live_websocket(ws: WebSocket) -> None:
                 "payload": {
                     "live_ws_clients": live_hub.client_count,
                     "settings": _effective_settings(),
+                    "approvals": live_hub.list_local_approvals(),
                 },
             }
         )

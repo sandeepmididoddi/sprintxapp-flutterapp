@@ -6,6 +6,14 @@ let ws = null;
 let currentTab = "analytics";
 let currentSettingsSubtab = "appearance";
 let currentOfferScope = "MEMBERSHIP";
+let showEmailOutbox = false;
+let activeReviewAppId = null;
+let reviewDraftChecks = {
+  id_name_match: false,
+  id_doc_valid: false,
+  edu_verified: false,
+  profile_authentic: false,
+};
 
 const VERIFIED_3D_BADGE = `<span class="verified-3d-wrap"><svg class="verified-3d-svg" viewBox="0 0 28 28" aria-hidden="true"><defs><radialGradient id="v3dGrad" cx="35%" cy="28%" r="72%"><stop offset="0%" stop-color="#4ade80"/><stop offset="48%" stop-color="#16a34a"/><stop offset="100%" stop-color="#14532d"/></radialGradient></defs><circle cx="14" cy="14" r="12" fill="url(#v3dGrad)"/><ellipse cx="11" cy="8.5" rx="5.5" ry="2.8" fill="rgba(255,255,255,0.42)"/><path d="M9.2 14.3l3.1 3.1 6.5-6.6" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Verified</span></span>`;
 
@@ -64,6 +72,7 @@ const state = {
     { id: "u203", name: "Kiran Founder", email: "kiran@startup.in", reportRef: "—", reason: "Clean record", status: "ACTIVE" },
   ],
   archivedSnapshots: [],
+  emailLogs: [],
   policies: {
     privacy_policy: {
       title: "Privacy Policy",
@@ -91,6 +100,91 @@ function showToast(msg) {
   window.__toastTimer = setTimeout(() => el.classList.add("hidden"), 2800);
 }
 
+function escHtml(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function isPendingStatus(s) {
+  return s === "PENDING" || s === "PENDING_REVIEW" || s === "UNDER_REVIEW";
+}
+
+function updateApprovalsBadge() {
+  const badge = document.getElementById("approvals-badge");
+  if (!badge) return;
+  const pendingCount = state.approvals.filter((a) => isPendingStatus(a.status)).length;
+  badge.textContent = String(pendingCount);
+  badge.style.display = pendingCount > 0 ? "" : "none";
+}
+
+function upsertMentor(m) {
+  if (!m || !m.id) return;
+  const idx = state.mentors.findIndex((x) => x.id === m.id);
+  if (idx >= 0) {
+    state.mentors[idx] = { ...state.mentors[idx], ...m };
+  } else {
+    state.mentors.unshift({
+      id: m.id,
+      name: m.name,
+      role: m.role || "Verified Mentor",
+      hourly: Number(m.hourly) || 1000,
+      daily: Number(m.daily) || 3000,
+      verified: Boolean(m.verified),
+      top: Boolean(m.top),
+      rating: m.rating || 5.0,
+      setup_status: m.setup_status || "SETUP_PENDING",
+    });
+  }
+}
+
+async function loadAdminApplications() {
+  try {
+    const resp = await fetch(`${API_BASE}/admin/applications`);
+    if (!resp.ok) return;
+    const data = await resp.json();
+    if (Array.isArray(data.applications)) {
+      [...data.applications].reverse().forEach((a) => {
+        upsertApproval(a);
+        if ((a.status === "APPROVED" || a.status === "LIVE") && a.approved_mentor_id) {
+          upsertMentor({
+            id: a.approved_mentor_id,
+            name: a.full_name || a.name,
+            role: a.company_role || a.company || "Verified Mentor",
+            hourly: a.hourly_inr || 1000,
+            daily: a.daily_inr || 3000,
+            verified: true,
+            top: false,
+            rating: 5.0,
+            setup_status: a.status === "LIVE" ? "LIVE" : "SETUP_PENDING",
+          });
+        }
+      });
+    }
+    if (Array.isArray(data.email_logs)) {
+      state.emailLogs = data.email_logs;
+    }
+    updateApprovalsBadge();
+    if (currentTab === "approvals" || currentTab === "mentors" || currentTab === "analytics") {
+      renderTab(currentTab);
+    }
+  } catch (_) { }
+}
+
+function upsertApproval(item) {
+  if (!item || !item.id) return false;
+  const idx = state.approvals.findIndex((a) => a.id === item.id);
+  if (idx >= 0) {
+    state.approvals[idx] = { ...state.approvals[idx], ...item };
+    return false;
+  }
+  state.approvals.unshift(item);
+  return true;
+}
+
 function connectWebSocket() {
   const dot = document.getElementById("ws-dot");
   const text = document.getElementById("ws-status-text");
@@ -103,8 +197,55 @@ function connectWebSocket() {
     ws.onmessage = (evt) => {
       try {
         const msg = JSON.parse(evt.data);
-        if (msg.type === "connected" && msg.payload?.settings) {
-          state.settings = { ...state.settings, ...msg.payload.settings };
+        if (msg.type === "connected") {
+          if (msg.payload?.settings) {
+            state.settings = { ...state.settings, ...msg.payload.settings };
+          }
+          if (Array.isArray(msg.payload?.approvals)) {
+            [...msg.payload.approvals].reverse().forEach((a) => upsertApproval(a));
+            updateApprovalsBadge();
+          }
+          loadAdminApplications();
+        } else if (msg.type === "mentor.application.submitted" && msg.payload) {
+          const added = upsertApproval(msg.payload);
+          updateApprovalsBadge();
+          if (added) {
+            showToast(`New mentor KYC: ${msg.payload.name || "Applicant"} (${msg.payload.reference_code || "Pending"})`);
+          }
+          if (currentTab === "approvals" || currentTab === "analytics") {
+            renderTab(currentTab);
+          }
+        } else if (msg.type === "mentor.application.updated" && msg.payload) {
+          upsertApproval(msg.payload);
+          updateApprovalsBadge();
+          if (currentTab === "approvals" || currentTab === "analytics") {
+            renderTab(currentTab);
+          }
+        } else if ((msg.type === "mentor.promoted" || msg.type === "mentor.live") && msg.payload) {
+          upsertMentor(msg.payload);
+          showToast(
+            msg.type === "mentor.live"
+              ? `${msg.payload.name} is now LIVE in Mentors!`
+              : `${msg.payload.name} promoted to Mentors & Rates!`
+          );
+          if (currentTab === "mentors" || currentTab === "analytics") {
+            renderTab(currentTab);
+          }
+        } else if (msg.type === "email.logged" && msg.payload) {
+          const exists = state.emailLogs.some((e) => e.id === msg.payload.id);
+          if (!exists) state.emailLogs.unshift(msg.payload);
+          if (showEmailOutbox && currentTab === "approvals") {
+            renderTab("approvals");
+          }
+        } else if (msg.type === "approval.updated" && msg.payload?.id) {
+          const item = state.approvals.find((a) => a.id === msg.payload.id);
+          if (item && msg.payload.status) {
+            item.status = msg.payload.status;
+            updateApprovalsBadge();
+            if (currentTab === "approvals" || currentTab === "analytics") {
+              renderTab(currentTab);
+            }
+          }
         }
       } catch (_) { }
     };
@@ -141,7 +282,7 @@ function renderAnalytics() {
   const revenue = state.bookings
     .filter((b) => b.status === "CONFIRMED")
     .reduce((acc, b) => acc + b.amount, 0);
-  const pendingCount = state.approvals.filter((a) => a.status === "PENDING").length;
+  const pendingCount = state.approvals.filter((a) => isPendingStatus(a.status)).length;
 
   return `
     <div class="kpi-grid">
@@ -184,37 +325,257 @@ function renderAnalytics() {
   `;
 }
 
+function statusBadgeClass(status) {
+  if (status === "APPROVED" || status === "LIVE") return "badge-green";
+  if (status === "REJECTED") return "badge-red";
+  return "badge-amber";
+}
+
 function renderApprovals() {
   const rows = state.approvals
-    .map(
-      (a) => `
+    .map((a) => {
+      const isKycApp = Boolean(a.reference_code);
+      const kycMeta = isKycApp
+        ? `<div style="margin-top:4px;"><span class="kyc-chip">${escHtml(a.govt_id_type || "ID")} · ${escHtml(a.govt_id_masked || "—")}</span></div>`
+        : "";
+      const eduMeta = isKycApp && a.education_degree
+        ? `<div class="muted xs">${escHtml(a.education_degree)} · ${escHtml(a.education_institution || "")}</div>`
+        : "";
+      const actions = isKycApp
+        ? `<button class="btn-primary sm" onclick="openReviewDrawer('${escHtml(a.id)}')">Review KYC</button>`
+        : `<button class="btn-green" onclick="updateApproval('${escHtml(a.id)}','APPROVED')">Approve</button>
+           <button class="btn-red" onclick="updateApproval('${escHtml(a.id)}','REJECTED')">Reject</button>`;
+      return `
       <tr>
-        <td><strong>${a.name}</strong></td>
-        <td>${a.role}</td>
-        <td>${a.city}</td>
-        <td><span class="${a.status === "APPROVED" ? "badge-green" : "badge-amber"}">${a.status}</span></td>
         <td>
-          <button class="btn-green" onclick="updateApproval('${a.id}','APPROVED')">Approve</button>
-          <button class="btn-red" onclick="updateApproval('${a.id}','REJECTED')">Reject</button>
+          <strong>${escHtml(a.name)}</strong>
+          ${isKycApp ? `<div class="muted xs">${escHtml(a.reference_code)} · ${escHtml(a.email || "")}</div>` : ""}
+          ${a.company ? `<div class="muted xs">${escHtml(a.company)}</div>` : ""}
         </td>
-      </tr>`
-    )
+        <td>${escHtml(a.role)}${kycMeta}${eduMeta}</td>
+        <td>${escHtml(a.city)}</td>
+        <td><span class="${statusBadgeClass(a.status)}">${escHtml(a.status)}</span></td>
+        <td>${actions}</td>
+      </tr>`;
+    })
     .join("");
+
+  const outboxHtml = showEmailOutbox
+    ? `
+    <div class="glass-card table-card" style="margin-top:14px;">
+      <div class="approval-toolbar">
+        <div>
+          <strong>Email Outbox (Dev Preview / Audit Log)</strong>
+          <div class="muted xs">Shows dual emails sent to Applicant & Admin. Configure SMTP_* in .env for live inbox delivery.</div>
+        </div>
+        <span class="badge-green">${state.emailLogs.length} email(s)</span>
+      </div>
+      ${
+        state.emailLogs.length === 0
+          ? `<p class="muted sm">No emails dispatched yet. Submit a Mentor KYC application from the app to trigger dual emails.</p>`
+          : state.emailLogs
+              .slice(0, 15)
+              .map(
+                (e) => `
+        <div class="drawer-section" style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;">
+            <div>
+              <span class="kyc-chip">${escHtml(e.recipient_role)}</span>
+              <strong style="margin-left:6px;font-size:13px;">${escHtml(e.subject)}</strong>
+              <div class="muted xs">To: ${escHtml(e.recipient_email)} · Ref: ${escHtml(e.related_ref || "—")}</div>
+            </div>
+            <span class="${e.status === "SENT" ? "badge-green" : e.status === "FAILED" ? "badge-red" : "badge-amber"}">${escHtml(e.status)}</span>
+          </div>
+          <div class="email-pre">${escHtml(e.body_preview)}</div>
+        </div>`
+              )
+              .join("")
+      }
+    </div>`
+    : "";
+
   return `
+    <div class="approval-toolbar">
+      <div class="muted sm">Verify Govt ID & education credentials inside <strong>Review KYC</strong> before promoting to Mentors &amp; Rates.</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-ghost" onclick="loadAdminApplications()">Refresh Queue</button>
+        <button class="btn-ghost" onclick="toggleEmailOutbox()">${showEmailOutbox ? "Hide" : "Show"} Email Outbox (${state.emailLogs.length})</button>
+      </div>
+    </div>
     <div class="glass-card table-card">
       <table>
-        <thead><tr><th>Applicant</th><th>Requested Role</th><th>City</th><th>Status</th><th>Action</th></tr></thead>
+        <thead><tr><th>Applicant</th><th>Requested Role &amp; KYC</th><th>City</th><th>Status</th><th>Action</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
-    </div>`;
+    </div>
+    ${outboxHtml}`;
 }
+
+function renderReviewDrawer() {
+  const root = document.getElementById("drawer-root");
+  if (!root) return;
+  const app = state.approvals.find((a) => a.id === activeReviewAppId);
+  if (!app) {
+    root.innerHTML = "";
+    return;
+  }
+  const allChecked =
+    reviewDraftChecks.id_name_match &&
+    reviewDraftChecks.id_doc_valid &&
+    reviewDraftChecks.edu_verified &&
+    reviewDraftChecks.profile_authentic;
+
+  const docLink = (kind, label, docName, exists) =>
+    exists
+      ? `<a class="btn-ghost" style="display:inline-block;margin-top:8px;text-decoration:none;" target="_blank" rel="noopener" href="${API_BASE}/admin/applications/${encodeURIComponent(app.id)}/doc/${kind}">View ${label} (${escHtml(docName || kind)})</a>`
+      : `<div class="muted xs" style="margin-top:6px;">No file attached — verify manually via reference/LinkedIn.</div>`;
+
+  root.innerHTML = `
+    <div class="drawer-overlay" onclick="if(event.target===this) closeReviewDrawer()">
+      <div class="kyc-drawer">
+        <div class="drawer-head">
+          <div>
+            <span class="kyc-chip">${escHtml(app.reference_code)}</span>
+            <h3 style="margin:6px 0 2px;">${escHtml(app.full_name || app.name)}</h3>
+            <div class="muted xs">${escHtml(app.company_role || app.company || "")} · ${escHtml(app.city)}</div>
+          </div>
+          <button class="btn-ghost" onclick="closeReviewDrawer()">✕</button>
+        </div>
+
+        <div class="drawer-section">
+          <h4>Applicant &amp; Profile Summary</h4>
+          <div class="kv-grid">
+            <div><span class="kv-label">Email</span>${escHtml(app.email || "—")}</div>
+            <div><span class="kv-label">Phone</span>${escHtml(app.phone || "—")}</div>
+            <div><span class="kv-label">Proposed Rate</span>₹${escHtml(app.hourly_inr || 1000)}/hr · ₹${escHtml(app.daily_inr || 3000)}/day</div>
+            <div><span class="kv-label">Experience</span>${escHtml(app.experience_years ?? 1)} yrs</div>
+          </div>
+          ${app.linkedin_url ? `<div style="margin-top:8px;font-size:12px;"><span class="kv-label">LinkedIn / Portfolio</span><a href="${escHtml(app.linkedin_url)}" target="_blank" rel="noopener">${escHtml(app.linkedin_url)}</a></div>` : ""}
+          ${app.bio ? `<div style="margin-top:8px;font-size:12.5px;"><span class="kv-label">Bio</span>${escHtml(app.bio)}</div>` : ""}
+        </div>
+
+        <div class="drawer-section">
+          <h4>Govt ID Proof (Masked Only)</h4>
+          <div class="kv-grid">
+            <div><span class="kv-label">Document Type</span><strong>${escHtml(app.govt_id_type || "—")}</strong></div>
+            <div><span class="kv-label">Masked Number</span><strong>${escHtml(app.govt_id_masked || "—")}</strong></div>
+          </div>
+          ${docLink("govt_id", "Govt ID", app.govt_id_doc_name, app.has_govt_id_doc)}
+        </div>
+
+        <div class="drawer-section">
+          <h4>Education Background</h4>
+          <div class="kv-grid">
+            <div><span class="kv-label">Degree</span><strong>${escHtml(app.education_degree || "—")}</strong></div>
+            <div><span class="kv-label">Year</span>${escHtml(app.education_year || "—")}</div>
+          </div>
+          <div style="margin-top:6px;font-size:12.5px;"><span class="kv-label">Institution / University</span>${escHtml(app.education_institution || "—")}</div>
+          ${docLink("education", "Degree Certificate", app.education_doc_name, app.has_education_doc)}
+        </div>
+
+        <div class="drawer-section">
+          <h4>Verification Checklist (All 4 Required to Approve)</h4>
+          <div class="check-list">
+            <label class="check-item"><input type="checkbox" ${reviewDraftChecks.id_name_match ? "checked" : ""} onchange="toggleKycCheck('id_name_match', this.checked)" /> Govt ID matches applicant name</label>
+            <label class="check-item"><input type="checkbox" ${reviewDraftChecks.id_doc_valid ? "checked" : ""} onchange="toggleKycCheck('id_doc_valid', this.checked)" /> Govt ID document is clear &amp; valid</label>
+            <label class="check-item"><input type="checkbox" ${reviewDraftChecks.edu_verified ? "checked" : ""} onchange="toggleKycCheck('edu_verified', this.checked)" /> Education background verified</label>
+            <label class="check-item"><input type="checkbox" ${reviewDraftChecks.profile_authentic ? "checked" : ""} onchange="toggleKycCheck('profile_authentic', this.checked)" /> Role, experience &amp; LinkedIn authentic</label>
+          </div>
+        </div>
+
+        <div class="drawer-section">
+          <h4>Reviewer Notes (Sent in Email for Feedback / Reject)</h4>
+          <textarea id="kyc-reviewer-notes" class="drawer-textarea" placeholder="Add verification remarks or reason for requesting changes / rejecting…">${escHtml(app.reviewer_notes || "")}</textarea>
+        </div>
+
+        <div class="drawer-actions">
+          <button class="btn-green" ${allChecked ? "" : "disabled"} onclick="submitKycReview('APPROVED')">Approve &amp; Add to Mentors</button>
+          <button class="btn-ghost" onclick="submitKycReview('CHANGES_REQUESTED')">Request Changes</button>
+          <button class="btn-red" onclick="submitKycReview('REJECTED')">Reject</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+window.toggleEmailOutbox = () => {
+  showEmailOutbox = !showEmailOutbox;
+  renderTab("approvals");
+};
+window.openReviewDrawer = (id) => {
+  const app = state.approvals.find((a) => a.id === id);
+  if (!app) return;
+  activeReviewAppId = id;
+  reviewDraftChecks = {
+    id_name_match: Boolean(app.checks?.id_name_match),
+    id_doc_valid: Boolean(app.checks?.id_doc_valid),
+    edu_verified: Boolean(app.checks?.edu_verified),
+    profile_authentic: Boolean(app.checks?.profile_authentic),
+  };
+  renderReviewDrawer();
+};
+window.closeReviewDrawer = () => {
+  activeReviewAppId = null;
+  renderReviewDrawer();
+};
+window.toggleKycCheck = (key, checked) => {
+  reviewDraftChecks[key] = Boolean(checked);
+  const notesEl = document.getElementById("kyc-reviewer-notes");
+  const savedNotes = notesEl ? notesEl.value : "";
+  renderReviewDrawer();
+  const nextNotes = document.getElementById("kyc-reviewer-notes");
+  if (nextNotes) nextNotes.value = savedNotes;
+};
+window.submitKycReview = async (action) => {
+  if (!activeReviewAppId) return;
+  const notesEl = document.getElementById("kyc-reviewer-notes");
+  const notes = notesEl ? notesEl.value.trim() : "";
+  if ((action === "REJECTED" || action === "CHANGES_REQUESTED") && notes.length < 4) {
+    showToast("Please add reviewer notes/reason before sending feedback.");
+    return;
+  }
+  try {
+    const resp = await fetch(`${API_BASE}/admin/applications/${encodeURIComponent(activeReviewAppId)}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action,
+        checks: reviewDraftChecks,
+        reviewer_notes: notes,
+        reviewer_name: "SprintX Admin Desk",
+      }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) {
+      showToast(data.detail || "Review failed");
+      return;
+    }
+    if (data.application) upsertApproval(data.application);
+    if (data.promoted_mentor) upsertMentor(data.promoted_mentor);
+    if (data.email_sent) {
+      const exists = state.emailLogs.some((e) => e.id === data.email_sent.id);
+      if (!exists) state.emailLogs.unshift(data.email_sent);
+    }
+    updateApprovalsBadge();
+    closeReviewDrawer();
+    renderTab(currentTab);
+    showToast(
+      action === "APPROVED"
+        ? `Approved! Added to Mentors & Rates + Approval email sent.`
+        : `Updated → ${action} & email sent to applicant.`
+    );
+  } catch (err) {
+    showToast("Could not reach Core API (:8000).");
+  }
+};
+window.loadAdminApplications = loadAdminApplications;
 
 function renderMentors() {
   const rows = state.mentors
     .map(
       (m) => `
       <tr>
-        <td><strong>${m.name}</strong><div class="muted xs">${m.role}</div></td>
+        <td><strong>${escHtml(m.name)}</strong>${m.setup_status ? `<span class="setup-pill ${m.setup_status === "LIVE" ? "live" : ""}">${m.setup_status === "LIVE" ? "Live" : "Setup Pending"}</span>` : ""}<div class="muted xs">${escHtml(m.role)}</div></td>
         <td><input class="inline-input" type="number" id="hr-${m.id}" value="${m.hourly}" /></td>
         <td><input class="inline-input" type="number" id="dy-${m.id}" value="${m.daily}" /></td>
         <td><span class="${m.top ? "badge-amber" : "badge-green"}">${m.top ? "Top · 15%" : "Std · 10%"}</span></td>
@@ -477,6 +838,7 @@ window.updateApproval = (id, status) => {
   const item = state.approvals.find((a) => a.id === id);
   if (!item) return;
   item.status = status;
+  updateApprovalsBadge();
   renderTab(currentTab);
   pushLiveBroadcast("approval.updated", { id: item.id, name: item.name, status }, `${item.name} → ${status}`);
 };
@@ -532,6 +894,8 @@ document.getElementById("login-btn").addEventListener("click", () => {
     document.getElementById("login-view").classList.add("hidden");
     document.getElementById("portal-view").classList.remove("hidden");
     renderTab("analytics");
+    updateApprovalsBadge();
+    loadAdminApplications();
     connectWebSocket();
   } else {
     document.getElementById("login-error").classList.remove("hidden");

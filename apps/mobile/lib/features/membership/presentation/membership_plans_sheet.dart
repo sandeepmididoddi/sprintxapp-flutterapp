@@ -5,6 +5,7 @@ import '../../../core/theme/glass_widgets.dart';
 import '../application/membership_providers.dart';
 import '../domain/membership_models.dart';
 import 'membership_checkout_screen.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 Future<void> showMembershipPlansSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -307,13 +308,7 @@ class _MembershipPlansSheetState extends ConsumerState<_MembershipPlansSheet> {
                                                 ref
                                                     .read(membershipProvider.notifier)
                                                     .disableAutoRenew();
-                                                ScaffoldMessenger.of(context).showSnackBar(
-                                                  const SnackBar(
-                                                    content: Text(
-                                                      'Auto-renew disabled. Access continues until period end.',
-                                                    ),
-                                                  ),
-                                                );
+                                                showSprintXSnack(context, 'Auto-renew disabled. Access continues until period end.');
                                               }
                                             : null,
                                         child: Text(

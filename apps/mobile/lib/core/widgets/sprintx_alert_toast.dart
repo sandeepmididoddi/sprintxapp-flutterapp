@@ -1,16 +1,57 @@
 import 'package:flutter/material.dart';
 
 enum SprintXAlertType {
-  success('Success!', Color(0xFF16A34A), Color(0xFF4ADE80), Icons.check_rounded),
-  error('Error!', Color(0xFFDC2626), Color(0xFFF87171), Icons.close_rounded),
-  info('Info!', Color(0xFF2563EB), Color(0xFF60A5FA), Icons.info_outline_rounded),
-  warning('Warning!', Color(0xFFD97706), Color(0xFFFBBF24), Icons.priority_high_rounded);
+  success('Done!', Color(0xFF16A34A), Color(0xFF4ADE80), Icons.check_rounded, 17.0),
+  error('Caution!', Color(0xFFDC2626), Color(0xFFF87171), Icons.priority_high_rounded, 18.0),
+  info('Info!', Color(0xFF2563EB), Color(0xFF60A5FA), Icons.info_outline_rounded, 18.0),
+  warning('Warning!', Color(0xFFD97706), Color(0xFFFBBF24), Icons.priority_high_rounded, 18.0);
 
-  const SprintXAlertType(this.defaultTitle, this.color, this.accent, this.icon);
+  const SprintXAlertType(
+    this.defaultTitle,
+    this.color,
+    this.accent,
+    this.icon,
+    this.iconSize,
+  );
   final String defaultTitle;
   final Color color;
   final Color accent;
   final IconData icon;
+  final double iconSize;
+}
+
+/// Smart helper that replaces raw `showSnackBar` calls everywhere:
+/// auto-selects **Red (`!`)** for cautions/errors and **Green (`✓`)** for completed work.
+void showSprintXSnack(
+  BuildContext context,
+  String message, {
+  SprintXAlertType? type,
+  String? title,
+}) {
+  final lower = message.toLowerCase();
+  final resolvedType = type ??
+      ((lower.contains('fail') ||
+              lower.contains('error') ||
+              lower.contains('could not') ||
+              lower.contains('unable') ||
+              lower.contains('invalid') ||
+              lower.contains('wrong') ||
+              lower.contains('denied') ||
+              lower.contains('required') ||
+              lower.contains('must ') ||
+              lower.contains('delete') ||
+              lower.contains('cannot') ||
+              lower.contains("can't"))
+          ? SprintXAlertType.error
+          : (lower.contains('phase ') || lower.contains('coming soon') || lower.contains('start\'s here'))
+              ? SprintXAlertType.info
+              : SprintXAlertType.success);
+  showSprintXAlertToast(
+    context,
+    type: resolvedType,
+    title: title,
+    message: message,
+  );
 }
 
 /// Shows a floating **Reference-3 style Alert Toast Banner** with an animated
@@ -106,13 +147,17 @@ class _AlertBannerBodyState extends State<_AlertBannerBody> with SingleTickerPro
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Container(
-                    width: 34,
-                    height: 34,
+                    width: 30,
+                    height: 30,
                     decoration: const BoxDecoration(
                       shape: BoxShape.circle,
                       color: Colors.white,
                     ),
-                    child: Icon(widget.type.icon, color: widget.type.color, size: 20),
+                    child: Icon(
+                      widget.type.icon,
+                      color: widget.type.color,
+                      size: widget.type.iconSize,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

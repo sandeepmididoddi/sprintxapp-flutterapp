@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/glass_widgets.dart';
 import '../application/auth_providers.dart';
 import '../data/auth_repository.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 /// Screen ID: `AUTH-MOB-009` — Create Your Account (`screen_02.png`).
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -133,14 +134,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       context.push('/onboarding/persona');
     } on FirebaseAuthException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err.message ?? 'Registration failed (${err.code}).')),
-      );
+      showSprintXSnack(context, err.message ?? 'Registration failed (${err.code}).');
     } catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err.toString().replaceFirst('Bad state: ', ''))),
-      );
+      showSprintXSnack(context, err.toString().replaceFirst('Bad state: ', ''));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

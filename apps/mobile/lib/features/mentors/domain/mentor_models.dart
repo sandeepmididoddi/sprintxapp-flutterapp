@@ -495,6 +495,53 @@ class MentorsNotifier extends Notifier<MentorsState> {
       if (id != null) {
         cancelBooking(id);
       }
+    } else if (event.type == 'mentor.live') {
+      final id = event.payload['id']?.toString();
+      final name = event.payload['name']?.toString();
+      if (id == null || name == null || name.isEmpty) return;
+      final parts = name.trim().split(RegExp(r'\s+'));
+      final initials = parts.length >= 2
+          ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
+          : name.substring(0, name.length >= 2 ? 2 : 1).toUpperCase();
+      final specs = (event.payload['specialties'] as List?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const ['Mentorship'];
+      final tools = (event.payload['tools_badges'] as List?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const ['google_meet', 'google_calendar'];
+      final newItem = MentorProfileItem(
+        id: id,
+        name: name,
+        tagline: event.payload['tagline']?.toString() ?? 'Verified SprintX Mentor',
+        companyRole: event.payload['role']?.toString() ?? 'Verified Mentor',
+        availabilityLabel:
+            event.payload['availability_label']?.toString() ?? 'Available this week',
+        city: event.payload['city']?.toString() ?? 'Hyderabad',
+        rating: 5.0,
+        sessionsCount: 0,
+        durationLabel: '60 min',
+        hourlyRateInr: (event.payload['hourly'] as num?)?.toInt() ?? 1000,
+        dailyRateInr: (event.payload['daily'] as num?)?.toInt() ?? 3000,
+        isVerified: true,
+        isTopFeatured: event.payload['top'] as bool? ?? false,
+        isKnown: true,
+        distanceKm: 2.0,
+        specialties: specs,
+        tools: tools,
+        coverColors: const [Color(0xFF4C1D95), Color(0xFF0EA5E9)],
+        avatarInitials: initials,
+        experienceSummary:
+            event.payload['bio']?.toString() ?? 'Newly verified SprintX mentor.',
+        sprintsCompleted: const ['KYC Verified · Govt ID & Education'],
+        collaborations: const ['SprintX Mentors'],
+      );
+      final exists = state.mentors.any((m) => m.id == id);
+      final next = exists
+          ? state.mentors.map((m) => m.id == id ? newItem : m).toList()
+          : [newItem, ...state.mentors];
+      state = state.copyWith(mentors: next);
     } else if (event.type == 'announcement') {
       final msg = event.payload['message']?.toString();
       if (msg != null && msg.isNotEmpty) {

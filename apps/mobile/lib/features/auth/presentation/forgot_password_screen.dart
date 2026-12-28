@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../application/auth_providers.dart';
 import '../data/auth_repository.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 /// Screen ID: `AUTH-MOB-010` — Forgot Password (`screen_02.png`).
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
@@ -40,17 +41,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     try {
       await repo.sendPasswordResetEmail(_email.text);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Password reset link sent via Firebase Auth. Check your email.'),
-        ),
-      );
+      showSprintXSnack(context, 'Password reset link sent via Firebase Auth. Check your email.');
       context.go('/auth/sign-in');
     } on FirebaseAuthException catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err.message ?? 'Could not send reset email (${err.code}).')),
-      );
+      showSprintXSnack(context, err.message ?? 'Could not send reset email (${err.code}).');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

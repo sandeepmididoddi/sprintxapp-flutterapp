@@ -16,6 +16,7 @@ import 'community_placeholder_screen.dart';
 import 'events_screen.dart';
 import 'hubs_screen.dart';
 import 'investors_screen.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 class _TrendingStartup {
   const _TrendingStartup({
@@ -86,9 +87,7 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
     if (ref.read(appSettingsProvider).hapticsEnabled) {
       HapticFeedback.lightImpact();
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Referral link copied: $link')),
-    );
+    showSprintXSnack(context, 'Referral link copied: $link');
   }
 
   @override
@@ -1033,11 +1032,7 @@ class _HomeFeedScreenState extends ConsumerState<HomeFeedScreen> {
                               : () {
                                   ref.read(ecosystemProvider.notifier).applyJob(job.id);
                                   Navigator.of(ctx).pop();
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text('Applied to ${job.title} @ ${job.company}!'),
-                                    ),
-                                  );
+                                  showSprintXSnack(context, 'Applied to ${job.title} @ ${job.company}!');
                                 },
                           child: Text(job.applied ? 'Applied' : 'Apply Now'),
                         ),
@@ -1343,9 +1338,7 @@ void _showFourIStageSheet(
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: inviteLink));
                       Navigator.of(ctx).pop();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Referral link copied: $inviteLink')),
-                      );
+                      showSprintXSnack(context, 'Referral link copied: $inviteLink');
                     },
                     icon: const Icon(Icons.link_rounded, size: 18),
                     label: const Text('Refer via Link'),

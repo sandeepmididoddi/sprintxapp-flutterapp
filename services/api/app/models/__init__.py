@@ -72,6 +72,12 @@ from app.models.payments_ledger import (
     PaymentOrderLedger,
     PaymentWebhookLog,
 )
+from app.models.mentor_kyc import (
+    EmailLog,
+    GovtIdType,
+    MentorApplication,
+    MentorApplicationStatus,
+)
 from app.models.mentors import (
     IntegrationProvider,
     IntegrationStatus,
@@ -106,11 +112,15 @@ __all__ = [
     "AuditLog",
     "BillingCycle",
     "DiscountKind",
+    "EmailLog",
+    "GovtIdType",
     "InvoiceStatus",
     "LedgerOrderStatus",
     "MandateRail",
     "MandateStatus",
     "MembershipPlan",
+    "MentorApplication",
+    "MentorApplicationStatus",
     "ModerationAction",
     "OfferDiscount",
     "OfferScope",

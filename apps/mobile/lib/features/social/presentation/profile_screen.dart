@@ -16,6 +16,7 @@ import '../application/social_providers.dart';
 import '../domain/social_models.dart';
 import 'sprint_pitch_sheet.dart';
 import 'user_profile_sheet.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 const Color _kFigmaGreenRing = Color(0xFF22E06B);
 const Color _kSprintGreen = Color(0xFF1AD63A);
@@ -154,9 +155,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             );
                         ref.read(onboardingDraftProvider.notifier).selectPersona(persona);
                         Navigator.of(ctx).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Profile updated.')),
-                        );
+                        showSprintXSnack(context, 'Profile updated.');
                       },
                       child: const Text('Save Changes'),
                     ),
@@ -1289,11 +1288,7 @@ class _AccountHubSection extends ConsumerWidget {
                     style: TextStyle(fontWeight: FontWeight.w600, color: primaryText),
                   ),
                   trailing: Icon(Icons.chevron_right_rounded, color: secondaryText),
-                  onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('UPI / Bank payout linking opens with Razorpay live keys.'),
-                    ),
-                  ),
+                  onTap: () => showSprintXSnack(context, 'UPI / Bank payout linking opens with Razorpay live keys.'),
                 ),
                 Divider(height: 1, indent: 56, color: divColor),
                 SwitchListTile(
@@ -1314,8 +1309,7 @@ class _AccountHubSection extends ConsumerWidget {
                       final res = await ref.read(biometricLockServiceProvider).authenticate();
                       if (!context.mounted) return;
                       if (res.ok) notifier.toggleBiometricLock(true);
-                      ScaffoldMessenger.of(context)
-                          .showSnackBar(SnackBar(content: Text(res.message)));
+                      showSprintXSnack(context, res.message);
                     } else {
                       notifier.toggleBiometricLock(false);
                     }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 const Color _kFigmaProfileBlue = Color(0xFF1162F0);
 const Color _kFigmaGreenRing = Color(0xFF22E06B);
@@ -67,9 +68,7 @@ class _OtherProfileSheetBodyState extends State<_OtherProfileSheetBody> {
                     children: [
                       IconButton(
                         onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Profile link copied for ${widget.name}.')),
-                          );
+                          showSprintXSnack(context, 'Profile link copied for ${widget.name}.');
                         },
                         icon: const Icon(Icons.share_rounded, color: Colors.white, size: 20),
                       ),
@@ -155,9 +154,7 @@ class _OtherProfileSheetBodyState extends State<_OtherProfileSheetBody> {
                       ),
                       onPressed: () {
                         Navigator.of(context).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Connection request sent to ${widget.name}.')),
-                        );
+                        showSprintXSnack(context, 'Connection request sent to ${widget.name}.');
                       },
                       child: const Text('Connect'),
                     ),

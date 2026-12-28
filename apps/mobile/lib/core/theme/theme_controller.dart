@@ -76,12 +76,21 @@ enum SprintXThemePreset {
 }
 
 enum SprintXFontPairing {
-  jakartaInter('Plus Jakarta Sans + Inter', 'Sharp modern startup feel'),
-  manropeInter('Manrope + Inter', 'Geometric & crisp numbers'),
-  spaceDm('Space Grotesk + DM Sans', 'Bold tech / AI / robotics vibe'),
-  caveatInter('Caveat + Inter', 'Expressive handwritten founder style');
+  jakartaInter('Plus Jakarta Sans', 'Sharp modern startup feel'),
+  manropeInter('Manrope', 'Geometric & crisp numbers'),
+  poppins('Poppins', 'Clean balanced open-source style'),
+  caveatInter('Caveat', 'Expressive handwritten founder style');
 
   const SprintXFontPairing(this.label, this.description);
+  final String label;
+  final String description;
+}
+
+enum SprintXFontWeight {
+  regular('Regular', 'Clean balanced readability'),
+  semiBold('Semi Bold', 'Crisp slightly bold feel');
+
+  const SprintXFontWeight(this.label, this.description);
   final String label;
   final String description;
 }
@@ -91,6 +100,7 @@ class AppSettingsState {
     this.themeMode = ThemeMode.light,
     this.preset = SprintXThemePreset.signature,
     this.fontPairing = SprintXFontPairing.jakartaInter,
+    this.fontWeight = SprintXFontWeight.regular,
     this.textScale = 1.0,
     this.hapticsEnabled = true,
     this.pushNotifications = true,
@@ -103,6 +113,7 @@ class AppSettingsState {
   final ThemeMode themeMode;
   final SprintXThemePreset preset;
   final SprintXFontPairing fontPairing;
+  final SprintXFontWeight fontWeight;
   final double textScale;
   final bool hapticsEnabled;
   final bool pushNotifications;
@@ -115,6 +126,7 @@ class AppSettingsState {
     ThemeMode? themeMode,
     SprintXThemePreset? preset,
     SprintXFontPairing? fontPairing,
+    SprintXFontWeight? fontWeight,
     double? textScale,
     bool? hapticsEnabled,
     bool? pushNotifications,
@@ -127,6 +139,7 @@ class AppSettingsState {
       themeMode: themeMode ?? this.themeMode,
       preset: preset ?? this.preset,
       fontPairing: fontPairing ?? this.fontPairing,
+      fontWeight: fontWeight ?? this.fontWeight,
       textScale: textScale ?? this.textScale,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       pushNotifications: pushNotifications ?? this.pushNotifications,
@@ -145,6 +158,7 @@ class AppSettingsNotifier extends Notifier<AppSettingsState> {
   void setThemeMode(ThemeMode mode) => state = state.copyWith(themeMode: mode);
   void setPreset(SprintXThemePreset preset) => state = state.copyWith(preset: preset);
   void setFontPairing(SprintXFontPairing pairing) => state = state.copyWith(fontPairing: pairing);
+  void setFontWeight(SprintXFontWeight weight) => state = state.copyWith(fontWeight: weight);
   void setTextScale(double scale) => state = state.copyWith(textScale: scale);
   void toggleHaptics(bool v) => state = state.copyWith(hapticsEnabled: v);
   void togglePush(bool v) => state = state.copyWith(pushNotifications: v);

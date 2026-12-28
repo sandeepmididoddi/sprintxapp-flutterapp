@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 /// Optional, non-critical-path AI Pitch Assistant backed by `services/ai`.
 /// Falls back cleanly to a local draft if the AI service is unavailable or offline.
@@ -213,9 +214,7 @@ class _AiPitchSheetState extends State<_AiPitchSheet> {
                           visualDensity: VisualDensity.compact,
                           onPressed: () {
                             Clipboard.setData(ClipboardData(text: _draft!));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Pitch draft copied')),
-                            );
+                            showSprintXSnack(context, 'Pitch draft copied');
                           },
                           icon: const Icon(Icons.copy_rounded, size: 16),
                         ),

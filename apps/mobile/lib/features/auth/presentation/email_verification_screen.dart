@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../application/auth_providers.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 /// Screen ID: `AUTH-MOB-011` — Email Verification 4-digit code (`screen_02.png`).
 /// Note: Firebase Email/Password uses reset links natively; confirm custom OTP vs link.
@@ -30,9 +31,7 @@ class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScree
   void _continue() {
     final code = _digits.map((c) => c.text.trim()).join();
     if (code.length < 4) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter the 4-digit verification code')),
-      );
+      showSprintXSnack(context, 'Enter the 4-digit verification code');
       return;
     }
     context.push('/auth/reset-password');
@@ -109,11 +108,7 @@ class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScree
                   const Text("Didn't receive the code? "),
                   TextButton(
                     onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Code resend pending Firebase/SES OTP setup.'),
-                        ),
-                      );
+                      showSprintXSnack(context, 'Code resend pending Firebase/SES OTP setup.');
                     },
                     child: const Text(
                       'Resend',

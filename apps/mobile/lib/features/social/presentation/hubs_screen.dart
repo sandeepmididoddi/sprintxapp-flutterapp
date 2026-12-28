@@ -4,6 +4,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/theme/glass_widgets.dart';
+import '../../../core/widgets/glass_module_header.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 class _HubItem {
   const _HubItem({
@@ -98,15 +100,16 @@ class _HubsScreenState extends State<HubsScreen> {
   String _filter = 'All';
   int _selectedPinIndex = 0;
   double _zoom = 12.2;
+  bool _connectedOnly = false;
   final Set<String> _connectedHubs = {};
 
-  static const _filters = [
-    'All',
-    'Hyderabad',
-    'Bengaluru',
-    'Chennai',
-    'Accelerator',
-    'Incubator',
+  static const List<GlassFilterOption> _filters = [
+    GlassFilterOption(value: 'All', icon: Icons.grid_view_rounded),
+    GlassFilterOption(value: 'Hyderabad', icon: Icons.location_city_rounded),
+    GlassFilterOption(value: 'Bengaluru', icon: Icons.apartment_rounded),
+    GlassFilterOption(value: 'Chennai', icon: Icons.domain_rounded),
+    GlassFilterOption(value: 'Accelerator', icon: Icons.bolt_rounded),
+    GlassFilterOption(value: 'Incubator', icon: Icons.hub_rounded),
   ];
 
   @override
@@ -135,6 +138,98 @@ class _HubsScreenState extends State<HubsScreen> {
     _mapController.move(_hubsCatalog[_selectedPinIndex].coordinates, nextZoom);
   }
 
+  void _copyActiveHubLink(_HubItem hub) {
+    final coords = '${hub.coordinates.latitude},${hub.coordinates.longitude}';
+    Clipboard.setData(
+      ClipboardData(text: 'https://maps.google.com/?q=$coords (${hub.name})'),
+    );
+    showSprintXSnack(context, 'Map link copied for ${hub.name}');
+  }
+
+  void _openHubsMenu(_HubItem activePin) {
+    showGlassMenuSheet(
+      context,
+      title: 'Hubs Menu',
+      sections: [
+        GlassMenuSection(
+          label: 'Personal',
+          items: [
+            GlassMenuItem(
+              icon: Icons.handshake_rounded,
+              iconColor: const Color(0xFF10B981),
+              title: 'Connected Hubs',
+              subtitle: _connectedOnly
+                  ? 'Showing connected only (${_connectedHubs.length}) — tap to clear'
+                  : '${_connectedHubs.length} hub connection(s)',
+              trailing: _connectedOnly
+                  ? const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 20)
+                  : null,
+              onTap: () => setState(() => _connectedOnly = !_connectedOnly),
+            ),
+          ],
+        ),
+        GlassMenuSection(
+          label: 'Map & Discovery',
+          items: [
+            GlassMenuItem(
+              icon: Icons.my_location_rounded,
+              iconColor: const Color(0xFF7C3AED),
+              title: 'Recenter Map',
+              subtitle: 'Focus on ${activePin.name}',
+              onTap: () {
+                setState(() => _zoom = 12.2);
+                _focusHub(_selectedPinIndex);
+              },
+            ),
+            GlassMenuItem(
+              icon: Icons.directions_rounded,
+              iconColor: const Color(0xFF0EA5E9),
+              title: 'Directions to Active Hub',
+              subtitle: 'Copy Google Maps link for ${activePin.city}',
+              onTap: () => _copyActiveHubLink(activePin),
+            ),
+            GlassMenuItem(
+              icon: Icons.restart_alt_rounded,
+              iconColor: const Color(0xFFF59E0B),
+              title: 'Reset Filters',
+              subtitle: 'Show all cities & hub types',
+              onTap: () => setState(() {
+                _filter = 'All';
+                _query = '';
+                _connectedOnly = false;
+              }),
+            ),
+          ],
+        ),
+        GlassMenuSection(
+          label: 'Info',
+          items: [
+            GlassMenuItem(
+              icon: Icons.info_outline_rounded,
+              iconColor: const Color(0xFF64748B),
+              title: 'Hub Directory Info',
+              subtitle: 'Incubator & accelerator partner details',
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Hub Partner Directory'),
+                  content: const Text(
+                    '• Tap any map pin or card to focus the hub location.\n'
+                    '• Connect with T-Hub, WE-Hub & partner incubators for cohort alerts and lab access.\n'
+                    '• Use Directions to copy live Google Maps coordinates.',
+                  ),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Got it')),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -147,25 +242,33 @@ class _HubsScreenState extends State<HubsScreen> {
           h.name.toLowerCase().contains(q) ||
           h.city.toLowerCase().contains(q) ||
           h.focus.toLowerCase().contains(q);
-      return matchesFilter && matchesQuery;
+      final matchesConnected = !_connectedOnly || _connectedHubs.contains(h.id);
+      return matchesFilter && matchesQuery && matchesConnected;
     }).toList();
 
     final activePin = _hubsCatalog[_selectedPinIndex.clamp(0, _hubsCatalog.length - 1)];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Nearby Hubs & Accelerators')),
+      extendBodyBehindAppBar: true,
       body: MeshGradientBackdrop(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-          children: [
-            TextField(
-              onChanged: (v) => setState(() => _query = v),
-              decoration: const InputDecoration(
-                hintText: 'Search nearby hubs, accelerators, T-Hub...',
-                prefixIcon: Icon(Icons.search_rounded),
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              GlassModuleHeader(
+                title: 'Nearby Hubs & Accelerators',
+                subtitle: 'Incubators, accelerators & innovation spaces',
+                filters: _filters,
+                selectedFilter: _filter,
+                onFilterChanged: (v) => setState(() => _filter = v),
+                searchHint: 'Search nearby hubs, accelerators, T-Hub...',
+                onQueryChanged: (v) => setState(() => _query = v),
+                trailingAction: GlassMenuButton(onTap: () => _openHubsMenu(activePin)),
               ),
-            ),
-            const SizedBox(height: 12),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                  children: [
             // Real-time Interactive Street Map Card
             GlassContainer(
               borderRadius: 22,
@@ -336,9 +439,7 @@ class _HubsScreenState extends State<HubsScreen> {
                               text: 'https://maps.google.com/?q=$coords (${activePin.name})',
                             ),
                           );
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Map link copied for ${activePin.name}')),
-                          );
+                          showSprintXSnack(context, 'Map link copied for ${activePin.name}');
                         },
                         icon: const Icon(Icons.directions_rounded, size: 17),
                         label: const Text('Directions'),
@@ -349,23 +450,6 @@ class _HubsScreenState extends State<HubsScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: _filters.map((f) {
-                  final selected = _filter == f;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(f),
-                      selected: selected,
-                      onSelected: (_) => setState(() => _filter = f),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            const SizedBox(height: 12),
             for (final hub in filtered)
               Card(
                 margin: const EdgeInsets.only(bottom: 12),
@@ -451,6 +535,10 @@ class _HubsScreenState extends State<HubsScreen> {
                 ),
               ),
           ],
+        ),
+              ),
+            ],
+          ),
         ),
       ),
     );

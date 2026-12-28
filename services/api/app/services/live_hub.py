@@ -14,6 +14,25 @@ class LiveBroadcastHub:
     def __init__(self) -> None:
         self._connections: set[WebSocket] = set()
         self._lock = asyncio.Lock()
+        self._local_approvals: list[dict[str, Any]] = []
+
+    def add_local_approval(self, item: dict[str, Any]) -> dict[str, Any]:
+        item_id = str(item.get("id", ""))
+        self._local_approvals = [
+            a for a in self._local_approvals if str(a.get("id", "")) != item_id
+        ]
+        self._local_approvals.insert(0, item)
+        return item
+
+    def update_local_approval(self, item_id: str, status: str) -> dict[str, Any] | None:
+        for item in self._local_approvals:
+            if str(item.get("id", "")) == str(item_id):
+                item["status"] = status
+                return item
+        return None
+
+    def list_local_approvals(self) -> list[dict[str, Any]]:
+        return list(self._local_approvals)
 
     async def connect(self, ws: WebSocket) -> None:
         await ws.accept()

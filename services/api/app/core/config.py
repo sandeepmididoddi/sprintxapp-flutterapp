@@ -53,6 +53,17 @@ class Settings(BaseSettings):
     notion_client_secret: str = ""
     notion_redirect_uri: str = ""
 
+    # Phase 8: Transactional Email Outbox & Private KYC Storage
+    # Set EMAIL_PROVIDER=smtp with SMTP_* credentials in production / staging.
+    email_provider: str = "console_outbox"
+    email_from: str = "no-reply@sprintx.dev"
+    admin_alert_email: str = "admin@sprintxapp.com"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_pass: str = ""
+    kyc_storage_dir: str = "storage/private_kyc"
+
     @property
     def google_oauth_configured(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret)

@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../auth/application/auth_providers.dart';
 import '../application/social_providers.dart';
 import 'user_profile_sheet.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 /// Screen ID: `SOC-MOB-002` — Article Detail with interactive likes, bookmarks, share & comments.
 class ArticleDetailScreen extends ConsumerStatefulWidget {
@@ -64,9 +65,7 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
           IconButton(
             tooltip: 'Share',
             onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Article share link copied.')),
-              );
+              showSprintXSnack(context, 'Article share link copied.');
             },
             icon: const Icon(Icons.ios_share_rounded),
           ),

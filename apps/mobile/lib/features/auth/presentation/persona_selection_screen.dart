@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/glass_widgets.dart';
 import '../application/auth_providers.dart';
 import '../data/auth_repository.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 /// Screen ID: `AUTH-MOB-014` — Choose Your Role
 /// Upgraded with **Premium Glassmorphism + Soft Neumorphism + Mesh Gradient**,
@@ -85,9 +86,7 @@ class _PersonaSelectionScreenState extends ConsumerState<PersonaSelectionScreen>
       if (err is DioException && err.response?.statusCode == 409) {
         setState(() => _needsNewUsername = true);
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_friendlyError(err))),
-      );
+      showSprintXSnack(context, _friendlyError(err));
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }

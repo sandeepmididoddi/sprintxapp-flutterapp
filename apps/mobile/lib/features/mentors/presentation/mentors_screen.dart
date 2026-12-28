@@ -1,12 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/network/dio_provider.dart';
+import '../../../core/services/live_sync_service.dart';
 import '../../../core/theme/glass_widgets.dart';
+import '../../../core/widgets/glass_module_header.dart';
 import '../../../core/widgets/sprintx_avatar.dart';
+import '../../../core/widgets/sprintx_cover.dart';
+import '../../auth/application/auth_providers.dart';
 import '../domain/mentor_models.dart';
+import 'become_mentor_wizard_screen.dart';
 import 'book_appointment_screen.dart';
 import 'integrations_screen.dart';
+import 'mentor_profile_setup_screen.dart';
 import 'my_schedule_screen.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 enum _MentorSortMode {
   recommended('Recommended'),
@@ -40,6 +50,8 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
   final Set<String> _expandedIds = <String>{};
   final TextEditingController _searchCtrl = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
+  Map<String, dynamic>? _myApplication;
+  StreamSubscription<LiveSyncEvent>? _appLiveSub;
 
   static const List<({String label, IconData icon})> _pillFilters = [
     (label: 'All', icon: Icons.grid_view_rounded),
@@ -50,7 +62,40 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _fetchMyApplication();
+    _appLiveSub = ref.read(liveSyncProvider).events.listen((event) {
+      if (event.type == 'mentor.application.updated' ||
+          event.type == 'mentor.application.submitted') {
+        final refCode = event.payload['reference_code']?.toString();
+        final currentRef = _myApplication?['reference_code']?.toString();
+        if (refCode != null && (currentRef == null || currentRef == refCode)) {
+          if (mounted) {
+            setState(() => _myApplication = Map<String, dynamic>.from(event.payload));
+          }
+        }
+      }
+    });
+  }
+
+  Future<void> _fetchMyApplication() async {
+    try {
+      final resp = await ref
+          .read(dioProvider)
+          .get<Map<String, dynamic>>('/mentors/applications/latest');
+      final app = resp.data?['application'];
+      if (app is Map<String, dynamic> && mounted) {
+        setState(() => _myApplication = app);
+      }
+    } catch (_) {
+      // Offline preview safe fallback
+    }
+  }
+
+  @override
   void dispose() {
+    _appLiveSub?.cancel();
     _searchCtrl.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -72,26 +117,32 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
   void _openMoreMenu() {
     final state = ref.read(mentorsProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dividerColor = isDark
+        ? Colors.white.withValues(alpha: 0.14)
+        : Colors.black.withValues(alpha: 0.08);
+    final titleColor = isDark ? Colors.white : const Color(0xFF0F172A);
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: isDark ? 0.42 : 0.16),
       isScrollControlled: true,
       builder: (ctx) => Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
         child: GlassContainer(
-          borderRadius: 28,
-          blurSigma: 22,
+          borderRadius: 30,
+          blurSigma: 26,
+          boxShadow: const [],
           tintColor: isDark
-              ? const Color(0xFF0C0C18).withValues(alpha: 0.88)
-              : Colors.white.withValues(alpha: 0.88),
+              ? const Color(0xFF0B0B16).withValues(alpha: 0.46)
+              : Colors.white.withValues(alpha: 0.46),
           borderColor: isDark
-              ? Colors.white.withValues(alpha: 0.20)
-              : Colors.black.withValues(alpha: 0.08),
+              ? Colors.white.withValues(alpha: 0.36)
+              : Colors.white.withValues(alpha: 0.90),
           child: Material(
             type: MaterialType.transparency,
             child: SafeArea(
               top: false,
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -99,20 +150,26 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
                   children: [
                     Center(
                       child: Container(
-                        width: 40,
+                        width: 42,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: Colors.grey.withValues(alpha: 0.45),
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.40)
+                              : const Color(0xFF0F172A).withValues(alpha: 0.22),
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
                     ),
                     const SizedBox(height: 14),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 6),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: Text(
                         'Mentors Menu',
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                        style: TextStyle(
+                          fontSize: 17.5,
+                          fontWeight: FontWeight.w800,
+                          color: titleColor,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -139,7 +196,7 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
                         _openBookingHistorySheet();
                       },
                     ),
-                    const Divider(height: 18),
+                    Divider(height: 18, color: dividerColor),
                     const _MenuSectionLabel('PERSONAL'),
                     _MenuActionRow(
                       icon: _bookmarkedOnly
@@ -158,17 +215,8 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
                         setState(() => _bookmarkedOnly = !_bookmarkedOnly);
                       },
                     ),
-                    _MenuActionRow(
-                      icon: Icons.workspace_premium_rounded,
-                      iconColor: const Color(0xFFF59E0B),
-                      title: 'Become a Mentor',
-                      subtitle: 'Apply for verified badge (reviewed in Admin)',
-                      onTap: () {
-                        Navigator.of(ctx).pop();
-                        _openBecomeMentorSheet();
-                      },
-                    ),
-                    const Divider(height: 18),
+                    _buildMentorActionRow(ctx),
+                    Divider(height: 18, color: dividerColor),
                     const _MenuSectionLabel('INTEGRATIONS'),
                     _MenuActionRow(
                       icon: Icons.extension_rounded,
@@ -182,7 +230,7 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
                         );
                       },
                     ),
-                    const Divider(height: 18),
+                    Divider(height: 18, color: dividerColor),
                     const _MenuSectionLabel('MORE'),
                     _MenuActionRow(
                       icon: Icons.tune_rounded,
@@ -216,19 +264,25 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
 
   void _openBookingHistorySheet() {
     final bookings = ref.read(mentorsProvider).bookings;
+    final isDarkHost = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: isDarkHost ? 0.42 : 0.16),
       isScrollControlled: true,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
           child: GlassContainer(
-            borderRadius: 26,
-            blurSigma: 20,
+            borderRadius: 30,
+            blurSigma: 26,
+            boxShadow: const [],
             tintColor: isDark
-                ? const Color(0xFF0C0C18).withValues(alpha: 0.90)
+                ? const Color(0xFF0B0B16).withValues(alpha: 0.46)
+                : Colors.white.withValues(alpha: 0.46),
+            borderColor: isDark
+                ? Colors.white.withValues(alpha: 0.36)
                 : Colors.white.withValues(alpha: 0.90),
             child: Material(
               type: MaterialType.transparency,
@@ -322,130 +376,161 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
     );
   }
 
-  void _openBecomeMentorSheet() {
-    final nameCtrl = TextEditingController();
-    final roleCtrl = TextEditingController();
-    final rateCtrl = TextEditingController(text: '1000');
-    final cityCtrl = TextEditingController(text: 'Hyderabad');
+  Widget _buildMentorActionRow(BuildContext ctx) {
+    final app = _myApplication;
+    final status = (app?['status'] ?? '').toString();
+    final refCode = (app?['reference_code'] ?? '').toString();
 
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final isDark = Theme.of(ctx).brightness == Brightness.dark;
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            12,
-            0,
-            12,
-            MediaQuery.of(ctx).viewInsets.bottom + 16,
-          ),
-          child: GlassContainer(
-            borderRadius: 26,
-            blurSigma: 22,
-            tintColor: isDark
-                ? const Color(0xFF0C0C18).withValues(alpha: 0.92)
-                : Colors.white.withValues(alpha: 0.92),
-            child: Material(
-              type: MaterialType.transparency,
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'Become a Verified Mentor',
-                        style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Your application is reviewed in the Admin Console before earning the verified badge.',
-                        style: TextStyle(fontSize: 12, color: Colors.grey),
-                      ),
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: nameCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Full Name / Expertise Title',
-                          prefixIcon: Icon(Icons.person_outline_rounded),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: roleCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Current Role & Company',
-                          prefixIcon: Icon(Icons.work_outline_rounded),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: rateCtrl,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                labelText: 'Preferred Rate (₹/hr)',
-                                prefixText: '₹ ',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              controller: cityCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'City',
-                                prefixIcon: Icon(Icons.location_on_outlined),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: () {
-                          final name = nameCtrl.text.trim();
-                          Navigator.of(ctx).pop();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Application submitted${name.isNotEmpty ? ' for $name' : ''} — sent to Admin Approvals queue.',
-                              ),
-                            ),
-                          );
-                        },
-                        child: const Text('Submit for Verification'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+    Widget primaryRow;
+    if (status == 'APPROVED') {
+      primaryRow = _MenuActionRow(
+        icon: Icons.verified_rounded,
+        iconColor: const Color(0xFF10B981),
+        title: 'Complete Mentor Profile',
+        subtitle: 'Approved ($refCode) · Tap to go LIVE',
+        onTap: () {
+          Navigator.of(ctx).pop();
+          _openMentorProfileSetup(app!);
+        },
+      );
+    } else if (status == 'LIVE') {
+      primaryRow = _MenuActionRow(
+        icon: Icons.edit_note_rounded,
+        iconColor: const Color(0xFF10B981),
+        title: 'Edit Mentor Profile · LIVE',
+        subtitle: 'Verified ($refCode) · Update bio or rates',
+        onTap: () {
+          Navigator.of(ctx).pop();
+          _openMentorProfileSetup(app!);
+        },
+      );
+    } else if (status == 'CHANGES_REQUESTED') {
+      primaryRow = _MenuActionRow(
+        icon: Icons.edit_document,
+        iconColor: const Color(0xFFF59E0B),
+        title: 'Action Needed · Update KYC',
+        subtitle: '${app?['reviewer_notes'] ?? 'Update docs & resubmit'}',
+        onTap: () {
+          Navigator.of(ctx).pop();
+          _openBecomeMentorSheet(existing: app);
+        },
+      );
+    } else if (status == 'PENDING_REVIEW' || status == 'UNDER_REVIEW') {
+      primaryRow = _MenuActionRow(
+        icon: Icons.hourglass_top_rounded,
+        iconColor: const Color(0xFF0EA5E9),
+        title: 'Application Status · Pending',
+        subtitle: '$refCode · Govt ID & education under review',
+        onTap: () {
+          Navigator.of(ctx).pop();
+          _openApplicationStatusDialog(app!);
+        },
+      );
+    } else {
+      return _MenuActionRow(
+        icon: Icons.workspace_premium_rounded,
+        iconColor: const Color(0xFFF59E0B),
+        title: 'Become a Mentor',
+        subtitle: '4-step KYC + Govt ID & education verification',
+        onTap: () {
+          Navigator.of(ctx).pop();
+          _openBecomeMentorSheet();
+        },
+      );
+    }
+
+    // Always keep a clean entry to submit a fresh mentor application alongside active status.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        primaryRow,
+        _MenuActionRow(
+          icon: Icons.person_add_alt_1_rounded,
+          iconColor: const Color(0xFFF59E0B),
+          title: 'New Mentor Application',
+          subtitle: 'Register another mentor profile with KYC',
+          onTap: () {
+            Navigator.of(ctx).pop();
+            _openBecomeMentorSheet();
+          },
+        ),
+      ],
     );
   }
 
+  void _openApplicationStatusDialog(Map<String, dynamic> app) {
+    final refCode = (app['reference_code'] ?? '').toString();
+    final email = (app['email'] ?? '').toString();
+    final status = (app['status'] ?? 'PENDING_REVIEW').toString();
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Application $refCode'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Status: $status', style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text('Govt ID: ${app['govt_id_type'] ?? '—'} (${app['govt_id_masked'] ?? '—'})'),
+            const SizedBox(height: 4),
+            Text('Education: ${app['education_degree'] ?? '—'}'),
+            const SizedBox(height: 8),
+            Text(
+              'Updates & your approval link will be sent to $email and unlocked right here automatically.',
+              style: const TextStyle(fontSize: 12.5),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openBecomeMentorSheet({Map<String, dynamic>? existing}) async {
+    final result = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute<Map<String, dynamic>>(
+        builder: (_) => BecomeMentorWizardScreen(existingApplication: existing),
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() => _myApplication = result);
+    }
+  }
+
+  Future<void> _openMentorProfileSetup(Map<String, dynamic> app) async {
+    final updated = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute<Map<String, dynamic>>(
+        builder: (_) => MentorProfileSetupScreen(application: app),
+      ),
+    );
+    if (updated != null && mounted) {
+      setState(() => _myApplication = updated);
+      showSprintXSnack(context, 'Your mentor profile is now LIVE in Verified Mentors!');
+    }
+  }
+
   void _openSortSheet() {
+    final isDarkHost = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: isDarkHost ? 0.42 : 0.16),
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
           child: GlassContainer(
-            borderRadius: 26,
-            blurSigma: 20,
+            borderRadius: 30,
+            blurSigma: 26,
+            boxShadow: const [],
             tintColor: isDark
-                ? const Color(0xFF0C0C18).withValues(alpha: 0.90)
+                ? const Color(0xFF0B0B16).withValues(alpha: 0.46)
+                : Colors.white.withValues(alpha: 0.46),
+            borderColor: isDark
+                ? Colors.white.withValues(alpha: 0.36)
                 : Colors.white.withValues(alpha: 0.90),
             child: Material(
               type: MaterialType.transparency,
@@ -564,13 +649,21 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
         break;
     }
 
+    final draft = ref.watch(onboardingDraftProvider);
+    final draftFullName = '${draft.firstName} ${draft.lastName}'.trim();
+    final myApprovedId = _myApplication?['approved_mentor_id']?.toString();
+    final myAppName = (_myApplication?['full_name'] ?? _myApplication?['name'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: MeshGradientBackdrop(
         child: SafeArea(
           child: CustomScrollView(
             slivers: [
-              // Spacious Header: Back + `Verified Mentors` + 3-dots `⋮` menu
+              // Spacious Header: Circular Glass Back + `Verified Mentors` + Circular Glass `⋮` menu
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
@@ -579,10 +672,23 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
                     children: [
                       Row(
                         children: [
-                          _GlassIconBtn(
-                            icon: Icons.arrow_back_ios_new_rounded,
-                            tooltip: 'Back',
-                            onTap: () => Navigator.of(context).pop(),
+                          GlassContainer(
+                            borderRadius: 22,
+                            blurSigma: 22,
+                            boxShadow: const [],
+                            tintColor: isDark
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : Colors.white.withValues(alpha: 0.34),
+                            borderColor: isDark
+                                ? Colors.white.withValues(alpha: 0.30)
+                                : Colors.white.withValues(alpha: 0.85),
+                            child: SizedBox(
+                              width: 42,
+                              height: 42,
+                              child: BackButton(
+                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              ),
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -608,8 +714,7 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          _GlassIconBtn(
-                            icon: Icons.more_vert_rounded,
+                          GlassMenuButton(
                             tooltip: 'Menu',
                             onTap: _openMoreMenu,
                           ),
@@ -835,6 +940,13 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
                         },
                         child: _MentorProfileCard(
                           mentor: mentor,
+                          isOwnProfile: (myApprovedId != null && mentor.id == myApprovedId) ||
+                              (myAppName.isNotEmpty && mentor.name.trim().toLowerCase() == myAppName) ||
+                              (draftFullName.isNotEmpty &&
+                                  mentor.name.trim().toLowerCase() == draftFullName.toLowerCase()),
+                          syncedName: draftFullName.isNotEmpty ? draftFullName : null,
+                          syncedAvatarKey: draft.avatarKey,
+                          syncedCoverKey: draft.coverKey,
                           bookmarked: bookmarked,
                           expanded: expanded,
                           onToggleExpand: () {
@@ -873,6 +985,7 @@ class _MenuSectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
       child: Text(
@@ -881,7 +994,9 @@ class _MenuSectionLabel extends StatelessWidget {
           fontSize: 10.5,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.9,
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.50),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.68)
+              : const Color(0xFF0F172A).withValues(alpha: 0.60),
         ),
       ),
     );
@@ -907,6 +1022,11 @@ class _MenuActionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final subColor = isDark
+        ? Colors.white.withValues(alpha: 0.72)
+        : const Color(0xFF334155);
     return ListTile(
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -915,47 +1035,37 @@ class _MenuActionRow extends StatelessWidget {
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: iconColor.withValues(alpha: 0.14),
+          color: iconColor.withValues(alpha: isDark ? 0.22 : 0.16),
           borderRadius: BorderRadius.circular(11),
+          border: Border.all(
+            color: iconColor.withValues(alpha: isDark ? 0.42 : 0.30),
+            width: 0.9,
+          ),
         ),
         child: Icon(icon, color: iconColor, size: 19),
       ),
-      title: Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w700,
+          color: titleColor,
+        ),
+      ),
       subtitle: Text(
         subtitle,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 11.5),
+        style: TextStyle(fontSize: 11.5, color: subColor),
       ),
-      trailing: trailing ?? const Icon(Icons.chevron_right_rounded, size: 18),
+      trailing: trailing ??
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 18,
+            color: titleColor.withValues(alpha: 0.65),
+          ),
       onTap: onTap,
     );
-  }
-}
-
-class _GlassIconBtn extends StatelessWidget {
-  const _GlassIconBtn({
-    required this.icon,
-    required this.onTap,
-    this.tooltip,
-  });
-
-  final IconData icon;
-  final VoidCallback onTap;
-  final String? tooltip;
-
-  @override
-  Widget build(BuildContext context) {
-    final btn = InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: GlassContainer(
-        borderRadius: 14,
-        padding: const EdgeInsets.all(10),
-        child: Icon(icon, size: 19),
-      ),
-    );
-    return tooltip != null ? Tooltip(message: tooltip!, child: btn) : btn;
   }
 }
 
@@ -969,6 +1079,10 @@ class _MentorProfileCard extends StatelessWidget {
     required this.onToggleExpand,
     required this.onToggleBookmark,
     required this.onBookTap,
+    this.isOwnProfile = false,
+    this.syncedName,
+    this.syncedAvatarKey,
+    this.syncedCoverKey,
   });
 
   final MentorProfileItem mentor;
@@ -977,6 +1091,10 @@ class _MentorProfileCard extends StatelessWidget {
   final VoidCallback onToggleExpand;
   final VoidCallback onToggleBookmark;
   final VoidCallback onBookTap;
+  final bool isOwnProfile;
+  final String? syncedName;
+  final String? syncedAvatarKey;
+  final String? syncedCoverKey;
 
   @override
   Widget build(BuildContext context) {
@@ -984,13 +1102,29 @@ class _MentorProfileCard extends StatelessWidget {
     final fadeBase = isDark ? const Color(0xFF0E0E1A) : Colors.white;
     final todayAvailability = getMentorDayAvailability(DateTime.now(), mentor);
     final isTodayOpen = todayAvailability == MentorDayAvailability.available;
+    final displayName = (isOwnProfile && syncedName != null && syncedName!.isNotEmpty)
+        ? syncedName!
+        : mentor.name;
+    final coverColors = resolveWaveCoverColors(
+      seedId: mentor.id,
+      preferredCoverKey: isOwnProfile ? syncedCoverKey : null,
+    );
+    final avatarKey = isOwnProfile && syncedAvatarKey != null && syncedAvatarKey!.isNotEmpty
+        ? syncedAvatarKey
+        : (mentor.id == 'm1'
+            ? 'mentor_m'
+            : mentor.id == 'm2'
+                ? 'mentor_f'
+                : mentor.id == 'm3'
+                    ? 'founder_m'
+                    : 'student_f');
 
     return GlassContainer(
       borderRadius: 26,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Gradient Cover fading cleanly into glass body
+          // Gradient Cover (6 clean wave themes from SprintX Cover presets, zero 3D gem artwork)
           SizedBox(
             height: 112,
             child: Stack(
@@ -1002,7 +1136,7 @@ class _MentorProfileCard extends StatelessWidget {
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: mentor.coverColors,
+                      colors: coverColors,
                     ),
                   ),
                 ),
@@ -1053,15 +1187,9 @@ class _MentorProfileCard extends StatelessWidget {
                           color: Colors.white,
                         ),
                         child: SprintXAvatar(
-                          name: mentor.name,
+                          name: displayName,
                           role: mentor.id == 'm2' || mentor.id == 'm4' ? 'Investor' : 'Mentor',
-                          avatarKey: mentor.id == 'm1'
-                              ? 'mentor_m'
-                              : mentor.id == 'm2'
-                                  ? 'mentor_f'
-                                  : mentor.id == 'm3'
-                                      ? 'founder_m'
-                                      : 'student_f',
+                          avatarKey: avatarKey,
                           radius: 25,
                           borderColor: Colors.transparent,
                           borderWidth: 0,
@@ -1118,18 +1246,26 @@ class _MentorProfileCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Flexible(
-                      child: Text(
-                        mentor.name,
-                        style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          if (mentor.isVerified) ...[
+                            const SizedBox(width: 5),
+                            const Icon(Icons.verified_rounded, color: Color(0xFF16A34A), size: 18),
+                          ],
+                        ],
                       ),
                     ),
-                    if (mentor.isVerified) ...[
-                      const SizedBox(width: 6),
-                      const Icon(Icons.verified_rounded, color: Color(0xFF16A34A), size: 18),
-                    ],
-                    const Spacer(),
-                    if (mentor.isTopFeatured)
+                    if (mentor.isTopFeatured) ...[
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                         decoration: BoxDecoration(
@@ -1145,6 +1281,7 @@ class _MentorProfileCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 3),

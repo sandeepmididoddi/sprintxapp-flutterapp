@@ -98,11 +98,13 @@ class SprintXApp extends ConsumerWidget {
         settings.preset,
         brightness: Brightness.light,
         fontPairing: settings.fontPairing,
+        fontWeight: settings.fontWeight,
       ),
       darkTheme: AppTheme.build(
         settings.preset,
         brightness: Brightness.dark,
         fontPairing: settings.fontPairing,
+        fontWeight: settings.fontWeight,
       ),
       builder: (context, child) {
         final media = MediaQuery.of(context);

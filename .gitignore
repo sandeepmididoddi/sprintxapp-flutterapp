@@ -40,10 +40,11 @@ apps/mobile/macos/Flutter/ephemeral/
 apps/mobile/linux/flutter/ephemeral/
 apps/mobile/windows/flutter/ephemeral/
 
-# Local dev databases
+# Local dev databases & private KYC uploads
 *.db
 *.sqlite
 *.sqlite3
+services/api/storage/
 
 # Environment & Secrets
 .env

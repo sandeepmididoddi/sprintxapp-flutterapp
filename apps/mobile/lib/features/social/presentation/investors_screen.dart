@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/glass_widgets.dart';
+import '../../../core/widgets/glass_module_header.dart';
+import '../../../core/widgets/sprintx_avatar.dart';
+import '../../auth/application/auth_providers.dart';
 import 'user_profile_sheet.dart';
 
 class _InvestorProfile {
@@ -81,36 +85,183 @@ const List<_InvestorProfile> _nearbyInvestors = [
 ];
 
 /// Dedicated screen showing nearby interested registered investors with stage/sector filters.
-class InvestorsScreen extends StatefulWidget {
+class InvestorsScreen extends ConsumerStatefulWidget {
   const InvestorsScreen({super.key});
 
   @override
-  State<InvestorsScreen> createState() => _InvestorsScreenState();
+  ConsumerState<InvestorsScreen> createState() => _InvestorsScreenState();
 }
 
-class _InvestorsScreenState extends State<InvestorsScreen> {
+class _InvestorsScreenState extends ConsumerState<InvestorsScreen> {
   String _query = '';
   String _selectedFilter = 'All';
+  bool _pitchedOnly = false;
+  bool _savedOnly = false;
+  String _sortMode = 'Recommended';
   final Set<String> _pitchedIds = {};
+  final Set<String> _savedIds = {};
 
-  static const _filters = [
-    'All',
-    'Pre-Seed',
-    'Seed',
-    'Series A',
-    'Angel',
-    'VC',
-    'AI/Robotics',
-    'CleanTech',
-    'FinTech',
+  static const List<GlassFilterOption> _filters = [
+    GlassFilterOption(value: 'All', icon: Icons.grid_view_rounded),
+    GlassFilterOption(value: 'Pre-Seed', icon: Icons.spa_rounded),
+    GlassFilterOption(value: 'Seed', icon: Icons.rocket_launch_rounded),
+    GlassFilterOption(value: 'Series A', icon: Icons.trending_up_rounded),
+    GlassFilterOption(value: 'Angel', icon: Icons.stars_rounded),
+    GlassFilterOption(value: 'VC', icon: Icons.account_balance_rounded),
+    GlassFilterOption(value: 'AI/Robotics', icon: Icons.memory_rounded),
+    GlassFilterOption(value: 'CleanTech', icon: Icons.eco_rounded),
+    GlassFilterOption(value: 'FinTech', icon: Icons.currency_rupee_rounded),
   ];
+
+  void _openInvestorsMenu() {
+    showGlassMenuSheet(
+      context,
+      title: 'Investors Menu',
+      sections: [
+        GlassMenuSection(
+          label: 'Personal',
+          items: [
+            GlassMenuItem(
+              icon: _savedOnly ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+              iconColor: const Color(0xFFEC4899),
+              title: 'Saved Investors',
+              subtitle: _savedOnly
+                  ? 'Showing saved only (${_savedIds.length}) — tap to clear'
+                  : '${_savedIds.length} bookmarked investor(s)',
+              trailing: _savedOnly
+                  ? const Icon(Icons.check_circle_rounded, color: Color(0xFFEC4899), size: 20)
+                  : null,
+              onTap: () => setState(() => _savedOnly = !_savedOnly),
+            ),
+            GlassMenuItem(
+              icon: Icons.send_rounded,
+              iconColor: const Color(0xFF10B981),
+              title: 'My Pitch Requests',
+              subtitle: _pitchedOnly
+                  ? 'Showing pitched only (${_pitchedIds.length}) — tap to clear'
+                  : '${_pitchedIds.length} active connect/pitch request(s)',
+              trailing: _pitchedOnly
+                  ? const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 20)
+                  : null,
+              onTap: () => setState(() => _pitchedOnly = !_pitchedOnly),
+            ),
+          ],
+        ),
+        GlassMenuSection(
+          label: 'Discovery',
+          items: [
+            GlassMenuItem(
+              icon: Icons.sort_rounded,
+              iconColor: const Color(0xFF7C3AED),
+              title: 'Sort Investors',
+              subtitle: 'Current: $_sortMode',
+              onTap: _openSortDialog,
+            ),
+            GlassMenuItem(
+              icon: Icons.restart_alt_rounded,
+              iconColor: const Color(0xFF0EA5E9),
+              title: 'Reset Filters',
+              subtitle: 'Show all nearby investors',
+              onTap: () => setState(() {
+                _selectedFilter = 'All';
+                _query = '';
+                _pitchedOnly = false;
+                _savedOnly = false;
+                _sortMode = 'Recommended';
+              }),
+            ),
+          ],
+        ),
+        GlassMenuSection(
+          label: 'Info',
+          items: [
+            GlassMenuItem(
+              icon: Icons.shield_outlined,
+              iconColor: const Color(0xFF64748B),
+              title: 'Investor Connect Guidelines',
+              subtitle: 'Warm pitch tips & verified badge info',
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Investor Connect Guidelines'),
+                  content: const Text(
+                    '• Verified emerald check indicates KYC-reviewed angels & funds.\n'
+                    '• Include a crisp 1-line traction summary & deck link when pitching.\n'
+                    '• Respect reply windows and never spam duplicate requests.',
+                  ),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Got it')),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  void _openSortDialog() {
+    const modes = ['Recommended', 'Nearest First', 'Name A–Z'];
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Sort Investors'),
+        children: modes
+            .map(
+              (m) => SimpleDialogOption(
+                onPressed: () {
+                  setState(() => _sortMode = m);
+                  Navigator.of(ctx).pop();
+                },
+                child: Row(
+                  children: [
+                    Icon(
+                      _sortMode == m
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_off_rounded,
+                      size: 19,
+                      color: const Color(0xFF7C3AED),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(m),
+                  ],
+                ),
+              ),
+            )
+            .toList(),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
+    final draft = ref.watch(onboardingDraftProvider);
+    final draftFullName = '${draft.firstName} ${draft.lastName}'.trim();
+    final isInvestorPersona = draft.primaryPersona == 'Investor' ||
+        draft.primaryPersona == 'Angel Investor' ||
+        draft.primaryPersona == 'Venture Capitalist (VC)';
     final q = _query.trim().toLowerCase();
 
-    final filtered = _nearbyInvestors.where((inv) {
+    final investorList = <_InvestorProfile>[
+      if (isInvestorPersona && draftFullName.isNotEmpty)
+        _InvestorProfile(
+          id: 'inv-self',
+          name: draftFullName,
+          handle: draft.username.isNotEmpty ? '@${draft.username}' : '@you',
+          firm: 'SprintX Member',
+          type: draft.primaryPersona == 'Venture Capitalist (VC)' ? 'VC' : 'Angel',
+          stageFocus: 'Seed',
+          sectors: const ['SaaS', 'AI/Robotics'],
+          ticketSize: 'Active Profile',
+          city: 'Hyderabad',
+          distance: 'Your profile',
+        ),
+      ..._nearbyInvestors,
+    ];
+
+    final filtered = investorList.where((inv) {
       final matchesFilter = _selectedFilter == 'All' ||
           inv.stageFocus == _selectedFilter ||
           inv.type == _selectedFilter ||
@@ -120,40 +271,38 @@ class _InvestorsScreenState extends State<InvestorsScreen> {
           inv.firm.toLowerCase().contains(q) ||
           inv.city.toLowerCase().contains(q) ||
           inv.sectors.any((s) => s.toLowerCase().contains(q));
-      return matchesFilter && matchesQuery;
+      final matchesSaved = !_savedOnly || _savedIds.contains(inv.id);
+      final matchesPitched = !_pitchedOnly || _pitchedIds.contains(inv.id);
+      return matchesFilter && matchesQuery && matchesSaved && matchesPitched;
     }).toList();
 
+    if (_sortMode == 'Name A–Z') {
+      filtered.sort((a, b) => a.name.compareTo(b.name));
+    } else if (_sortMode == 'Nearest First') {
+      filtered.sort((a, b) => a.distance.compareTo(b.distance));
+    }
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Nearby Interested Investors')),
+      extendBodyBehindAppBar: true,
       body: MeshGradientBackdrop(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-        children: [
-          TextField(
-            onChanged: (v) => setState(() => _query = v),
-            decoration: const InputDecoration(
-              hintText: 'Search investors, firms, stages, or sectors...',
-              prefixIcon: Icon(Icons.search_rounded),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: _filters.map((f) {
-                final selected = _selectedFilter == f;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(f),
-                    selected: selected,
-                    onSelected: (_) => setState(() => _selectedFilter = f),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: 14),
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              GlassModuleHeader(
+                title: 'Nearby Interested Investors',
+                subtitle: 'Angel, Seed & Series A backers near you',
+                filters: _filters,
+                selectedFilter: _selectedFilter,
+                onFilterChanged: (v) => setState(() => _selectedFilter = v),
+                searchHint: 'Search investors, firms, stages, or sectors...',
+                onQueryChanged: (v) => setState(() => _query = v),
+                trailingAction: GlassMenuButton(onTap: _openInvestorsMenu),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                  children: [
           if (filtered.isEmpty)
             const Padding(
               padding: EdgeInsets.all(32),
@@ -179,17 +328,13 @@ class _InvestorsScreenState extends State<InvestorsScreen> {
                       children: [
                         Row(
                           children: [
-                            CircleAvatar(
+                            SprintXAvatar(
+                              name: inv.name,
+                              role: 'Investor',
+                              avatarKey: inv.id == 'inv-self' ? draft.avatarKey : null,
                               radius: 23,
-                              backgroundColor: primary.withValues(alpha: 0.14),
-                              child: Text(
-                                inv.name.substring(0, 1),
-                                style: TextStyle(
-                                  color: primary,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 16,
-                                ),
-                              ),
+                              borderColor: primary.withValues(alpha: 0.35),
+                              borderWidth: 1.5,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -222,6 +367,26 @@ class _InvestorsScreenState extends State<InvestorsScreen> {
                                   ),
                                 ],
                               ),
+                            ),
+                            IconButton(
+                              tooltip: _savedIds.contains(inv.id) ? 'Remove bookmark' : 'Save investor',
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(
+                                _savedIds.contains(inv.id)
+                                    ? Icons.bookmark_rounded
+                                    : Icons.bookmark_border_rounded,
+                                size: 20,
+                                color: _savedIds.contains(inv.id)
+                                    ? const Color(0xFFEC4899)
+                                    : Colors.grey,
+                              ),
+                              onPressed: () {
+                                setState(() {
+                                  if (!_savedIds.add(inv.id)) {
+                                    _savedIds.remove(inv.id);
+                                  }
+                                });
+                              },
                             ),
                             ElevatedButton(
                               style: ElevatedButton.styleFrom(
@@ -267,8 +432,12 @@ class _InvestorsScreenState extends State<InvestorsScreen> {
                   ),
                 ),
               ),
-        ],
-      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

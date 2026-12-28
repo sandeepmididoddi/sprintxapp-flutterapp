@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/services/biometric_lock_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/glass_widgets.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../core/widgets/sprintx_cover.dart';
@@ -12,6 +13,7 @@ import '../../membership/application/membership_providers.dart';
 import '../../membership/presentation/badges_sheet.dart';
 import '../../membership/presentation/membership_plans_sheet.dart';
 import '../../social/application/social_providers.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 /// Trending modern Settings v2 inspired by clean grouped rounded cards
 /// with an atmospheric header and live client-side search (Light & Dark safe).
@@ -127,15 +129,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       }).toList(),
                     ),
                     const SizedBox(height: 18),
-                    const Text('Font Pairing', style: TextStyle(fontWeight: FontWeight.w700)),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Font Style', style: TextStyle(fontWeight: FontWeight.w700)),
+                        Text(
+                          'Single font · Live',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isDark ? Colors.white54 : Colors.black45,
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: SprintXFontPairing.values.map((pairing) {
                         final active = settings.fontPairing == pairing;
+                        final fam = AppTheme.fontFamilyFor(pairing);
+                        final chipWeight = settings.fontWeight == SprintXFontWeight.semiBold
+                            ? FontWeight.w700
+                            : FontWeight.w500;
                         return ChoiceChip(
-                          label: Text(pairing.label, style: const TextStyle(fontSize: 11.5)),
+                          label: Text(
+                            pairing.label,
+                            style: TextStyle(
+                              fontFamily: fam,
+                              fontSize: pairing == SprintXFontPairing.caveatInter ? 14.5 : 12.5,
+                              fontWeight: chipWeight,
+                            ),
+                          ),
                           selected: active,
                           showCheckmark: false,
                           selectedColor: primary,
@@ -143,6 +168,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           onSelected: (_) => notifier.setFontPairing(pairing),
                         );
                       }).toList(),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text('Font Weight', style: TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<SprintXFontWeight>(
+                        segments: const [
+                          ButtonSegment(
+                            value: SprintXFontWeight.regular,
+                            label: Text('Regular'),
+                            icon: Icon(Icons.format_size_rounded, size: 16),
+                          ),
+                          ButtonSegment(
+                            value: SprintXFontWeight.semiBold,
+                            label: Text('Semi Bold'),
+                            icon: Icon(Icons.format_bold_rounded, size: 16),
+                          ),
+                        ],
+                        selected: {settings.fontWeight},
+                        onSelectionChanged: (sel) => notifier.setFontWeight(sel.first),
+                      ),
                     ),
                     const SizedBox(height: 16),
                     Row(
@@ -177,7 +224,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (res.ok) {
         notifier.toggleBiometricLock(true);
       }
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message)));
+      showSprintXSnack(context, res.message);
     } else {
       notifier.toggleBiometricLock(false);
     }
@@ -210,9 +257,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           iconColor: iconColor,
           title: 'Account Info',
           trailingText: draft.email.isEmpty ? 'Local' : draft.maskedEmail,
-          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Signed in via Firebase Auth (${draft.email})')),
-          ),
+          onTap: () => showSprintXSnack(context, 'Signed in via Firebase Auth (${draft.email})'),
         ),
       if (_matches('Plan & Subscription', 'membership pro scale billing'))
         _SettingsTile(
@@ -336,9 +381,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           icon: Icons.download_outlined,
           iconColor: iconColor,
           title: 'Export My Data',
-          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Data export workflow connects in Phase 8.')),
-          ),
+          onTap: () => showSprintXSnack(context, 'Data export workflow connects in Phase 8.'),
         ),
       if (_matches('Delete Account', 'remove danger'))
         _SettingsTile(
@@ -363,11 +406,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   TextButton(
                     onPressed: () {
                       Navigator.of(ctx).pop();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Account deletion request ready (backend wired).'),
-                        ),
-                      );
+                      showSprintXSnack(context, 'Account deletion request ready (backend wired).');
                     },
                     child: const Text('Confirm', style: TextStyle(color: Colors.redAccent)),
                   ),
@@ -392,11 +431,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           iconColor: iconColor,
           title: 'About SprintX',
           trailingText: 'v0.1.0',
-          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text("Inspire. Innovate. Initiate. Impact. Start's Here."),
-            ),
-          ),
+          onTap: () => showSprintXSnack(context, "Inspire. Innovate. Initiate. Impact. Start's Here."),
         ),
     ];
 

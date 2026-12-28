@@ -5,6 +5,7 @@ import '../../../core/theme/glass_widgets.dart';
 import '../../../core/widgets/sprintx_avatar.dart';
 import '../domain/mentor_models.dart';
 import 'my_schedule_screen.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 /// Full-screen Liquid Glass Appointment Booking page:
 /// - Green date/slots when available
@@ -86,17 +87,11 @@ class _BookAppointmentScreenState extends ConsumerState<BookAppointmentScreen> {
   void _confirmBooking() {
     final notifier = ref.read(mentorsProvider.notifier);
     if (!notifier.canBookToday) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pilot daily limit (3 bookings/day) reached to protect free-tier quotas.'),
-        ),
-      );
+      showSprintXSnack(context, 'Pilot daily limit (3 bookings/day) reached to protect free-tier quotas.');
       return;
     }
     if (_selectedTime == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No available slot selected. Pick a green date & slot.')),
-      );
+      showSprintXSnack(context, 'No available slot selected. Pick a green date & slot.');
       return;
     }
 

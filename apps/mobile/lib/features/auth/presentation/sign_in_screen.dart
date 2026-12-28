@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/glass_widgets.dart';
 import '../application/auth_providers.dart';
 import '../data/auth_repository.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 /// Screen ID: `AUTH-MOB-008` — Sign in to your Account (`screen_02.png`).
 class SignInScreen extends ConsumerStatefulWidget {
@@ -34,7 +35,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    showSprintXSnack(context, message);
   }
 
   String _friendlyError(Object err) {

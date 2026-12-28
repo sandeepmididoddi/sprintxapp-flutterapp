@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/glass_widgets.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 const Color _kEventBlue = Color(0xFF1B4FE0);
 const Color _kConfirmGreen = Color(0xFF22C96B);
@@ -63,21 +64,39 @@ const List<EventPreviewItem> kPreviewEvents = [
 
 /// Screen IDs: `EVT-MOB-001`, `PAY-MOB-001`, `TKT-MOB-001` (`Pro Max - 27, 32, 34..39`).
 class EventsTabView extends StatelessWidget {
-  const EventsTabView({super.key, this.query = ''});
+  const EventsTabView({
+    super.key,
+    this.query = '',
+    this.filter = 'All',
+    this.sortMode = 'Upcoming',
+  });
 
   final String query;
+  final String filter;
+  final String sortMode;
 
   @override
   Widget build(BuildContext context) {
     final q = query.trim().toLowerCase();
-    final filtered = kPreviewEvents
-        .where(
-          (e) =>
-              q.isEmpty ||
-              e.title.toLowerCase().contains(q) ||
-              e.venue.toLowerCase().contains(q),
-        )
-        .toList();
+    final filtered = kPreviewEvents.where((e) {
+      final matchesFilter = switch (filter) {
+        'Free' => e.pricePaise == 0,
+        'Paid' => e.pricePaise > 0,
+        'Hyderabad' => e.venue.toLowerCase().contains('hyderabad'),
+        'Bengaluru' => e.venue.toLowerCase().contains('bengaluru'),
+        _ => true,
+      };
+      final matchesQuery = q.isEmpty ||
+          e.title.toLowerCase().contains(q) ||
+          e.venue.toLowerCase().contains(q);
+      return matchesFilter && matchesQuery;
+    }).toList();
+
+    if (sortMode == 'Free First') {
+      filtered.sort((a, b) => a.pricePaise.compareTo(b.pricePaise));
+    } else if (sortMode == 'Paid First') {
+      filtered.sort((a, b) => b.pricePaise.compareTo(a.pricePaise));
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,9 +228,7 @@ class EventsTabView extends StatelessWidget {
                   minimumSize: const Size(86, 36),
                 ),
                 onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Event invite link copied.')),
-                  );
+                  showSprintXSnack(context, 'Event invite link copied.');
                 },
                 child: const Text('INVITE', style: TextStyle(fontSize: 12)),
               ),

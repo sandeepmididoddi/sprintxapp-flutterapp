@@ -10,6 +10,7 @@ import '../../../core/theme/theme_controller.dart';
 import '../../auth/application/auth_providers.dart';
 import '../application/social_providers.dart';
 import '../domain/social_models.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 /// Screen ID: `SOC-MOB-004` — Modern Threads-inspired Publish Composer & Infinite Feed.
 /// Supports real device picking for multi-image carousels, 30s-capped videos, PDFs/docs,
@@ -93,9 +94,7 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
       });
     } on Exception {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open image picker on this device.')),
-      );
+      showSprintXSnack(context, 'Could not open image picker on this device.');
     }
   }
 
@@ -111,16 +110,10 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
           title: '${file.name} (trimmed/capped to 30s)',
         );
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Video "${file.name}" attached (30s max playback limit applied).'),
-        ),
-      );
+      showSprintXSnack(context, 'Video "${file.name}" attached (30s max playback limit applied).');
     } on Exception {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open video picker on this device.')),
-      );
+      showSprintXSnack(context, 'Could not open video picker on this device.');
     }
   }
 
@@ -144,9 +137,7 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
       });
     } on Exception {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open document picker on this device.')),
-      );
+      showSprintXSnack(context, 'Could not open document picker on this device.');
     }
   }
 
@@ -154,9 +145,7 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
     final hasBody = _bodyController.text.trim().isNotEmpty;
     final hasMedia = _pickedImages.isNotEmpty || _pickedVideo != null || _pickedDoc != null;
     if (!hasBody && !hasMedia) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Write something or attach images, a 30s video, or a PDF.')),
-      );
+      showSprintXSnack(context, 'Write something or attach images, a 30s video, or a PDF.');
       return;
     }
     if (ref.read(appSettingsProvider).hapticsEnabled) {
@@ -188,9 +177,7 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
       _pickedVideo = null;
       _pickedDoc = null;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Posted to your SprintX feed!')),
-    );
+    showSprintXSnack(context, 'Posted to your SprintX feed!');
   }
 
   List<ArticleItem> _buildInfiniteFeed(List<ArticleItem> base) {
@@ -511,9 +498,7 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
               onShare: () {
                 final url = 'https://sprintx.app/thread/$baseId';
                 Clipboard.setData(ClipboardData(text: url));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Thread link copied: $url')),
-                );
+                showSprintXSnack(context, 'Thread link copied: $url');
               },
               onSave: () {
                 if (ref.read(appSettingsProvider).hapticsEnabled) {
@@ -1069,9 +1054,7 @@ class _ThreadDocumentCard extends StatelessWidget {
           IconButton(
             tooltip: 'Document preview',
             onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Opened ${doc.fileName} (${doc.sizeLabel})')),
-              );
+              showSprintXSnack(context, 'Opened ${doc.fileName} (${doc.sizeLabel})');
             },
             icon: Icon(Icons.open_in_new_rounded, color: primary, size: 20),
           ),

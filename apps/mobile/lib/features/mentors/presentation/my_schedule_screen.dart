@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/glass_widgets.dart';
 import '../domain/mentor_models.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 /// Monthly Schedule Calendar & Upcoming Mentorship Sessions (Reference #3 right).
 class MyScheduleScreen extends ConsumerStatefulWidget {
@@ -340,19 +341,13 @@ class _MyScheduleScreenState extends ConsumerState<MyScheduleScreen> {
                                             icon: Icons.videocam_outlined,
                                             label: 'Meet (Preview)',
                                             color: const Color(0xFF10B981),
-                                            onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(content: Text('Meet Link: ${bk.meetLink}')),
-                                            ),
+                                            onTap: () => showSprintXSnack(context, 'Meet Link: ${bk.meetLink}'),
                                           ),
                                           _MiniActionChip(
                                             icon: Icons.description_outlined,
                                             label: 'Notion Notes',
                                             color: const Color(0xFF6366F1),
-                                            onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(
-                                                content: Text('Notion Notes: ${bk.notionPageUrl}'),
-                                              ),
-                                            ),
+                                            onTap: () => showSprintXSnack(context, 'Notion Notes: ${bk.notionPageUrl}'),
                                           ),
                                           _MiniActionChip(
                                             icon: Icons.cancel_outlined,
@@ -360,13 +355,7 @@ class _MyScheduleScreenState extends ConsumerState<MyScheduleScreen> {
                                             color: const Color(0xFFEF4444),
                                             onTap: () {
                                               notifier.cancelBooking(bk.id);
-                                              ScaffoldMessenger.of(context).showSnackBar(
-                                                const SnackBar(
-                                                  content: Text(
-                                                    'Cancelled (>24h policy: full refund initiated)',
-                                                  ),
-                                                ),
-                                              );
+                                              showSprintXSnack(context, 'Cancelled (>24h policy: full refund initiated)');
                                             },
                                           ),
                                         ],

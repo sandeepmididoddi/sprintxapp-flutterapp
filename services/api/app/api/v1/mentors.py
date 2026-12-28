@@ -4,10 +4,13 @@ import uuid
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Header, Query, status
+from fastapi import APIRouter, Header, HTTPException, Query, status
+from pydantic import BaseModel, Field
 
 from app.auth.dependencies import CurrentUserDep, DbSessionDep
+from app.core.config import get_settings
 from app.models.mentors import SlotType
+from app.services.live_hub import live_hub
 from app.schemas.mentors import (
     MentorApplyRequest,
     MentorBookingCreateRequest,
@@ -64,7 +67,50 @@ async def get_mentor(
 async def apply_as_mentor(
     payload: MentorApplyRequest, user: CurrentUserDep, session: DbSessionDep
 ) -> MentorProfileResponse:
-    return await MentorsService(session).apply_as_mentor(user, payload)
+    created = await MentorsService(session).apply_as_mentor(user, payload)
+    hourly_inr = (
+        round(created.hourly_rate_paise / 100)
+        if created.hourly_rate_paise is not None
+        else 1000
+    )
+    approval_item = {
+        "id": str(created.id),
+        "name": created.display_name,
+        "role": f"Mentor Applicant · ₹{hourly_inr}/hr",
+        "company": created.company_role,
+        "hourly_inr": hourly_inr,
+        "city": created.city,
+        "status": "APPROVED" if created.is_verified else "PENDING",
+    }
+    live_hub.add_local_approval(approval_item)
+    await live_hub.broadcast("mentor.application.submitted", approval_item)
+    return created
+
+
+class LocalMentorApplicationRequest(BaseModel):
+    display_name: str = Field(min_length=2, max_length=160)
+    company_role: str = Field(min_length=2, max_length=120)
+    hourly_rate_inr: int = Field(default=1000, ge=0, le=100000)
+    city: str = Field(default="Hyderabad", min_length=2, max_length=120)
+
+
+@router.post("/mentors/apply/local", status_code=status.HTTP_201_CREATED)
+async def apply_as_mentor_local(payload: LocalMentorApplicationRequest) -> dict[str, object]:
+    """Local-only dev relay so preview users submit mentor requests to Admin Approvals."""
+    if get_settings().environment != "local":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    approval_item = {
+        "id": f"ma-{uuid.uuid4().hex[:8]}",
+        "name": payload.display_name.strip(),
+        "role": f"Mentor Applicant · ₹{payload.hourly_rate_inr}/hr",
+        "company": payload.company_role.strip(),
+        "hourly_inr": payload.hourly_rate_inr,
+        "city": payload.city.strip(),
+        "status": "PENDING",
+    }
+    live_hub.add_local_approval(approval_item)
+    notified = await live_hub.broadcast("mentor.application.submitted", approval_item)
+    return {"status": "submitted", "application": approval_item, "notified_clients": notified}
 
 
 @router.patch("/mentors/{mentor_id}/pricing", response_model=MentorProfileResponse)
