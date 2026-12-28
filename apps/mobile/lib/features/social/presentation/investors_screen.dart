@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/glass_widgets.dart';
+import '../../../core/widgets/glass_dialogs.dart';
 import '../../../core/widgets/glass_module_header.dart';
 import '../../../core/widgets/sprintx_avatar.dart';
+import '../../../core/widgets/sprintx_policies.dart';
 import '../../auth/application/auth_providers.dart';
 import 'user_profile_sheet.dart';
 
@@ -180,20 +182,7 @@ class _InvestorsScreenState extends ConsumerState<InvestorsScreen> {
               iconColor: const Color(0xFF64748B),
               title: 'Investor Connect Guidelines',
               subtitle: 'Warm pitch tips & verified badge info',
-              onTap: () => showDialog<void>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('Investor Connect Guidelines'),
-                  content: const Text(
-                    '• Verified emerald check indicates KYC-reviewed angels & funds.\n'
-                    '• Include a crisp 1-line traction summary & deck link when pitching.\n'
-                    '• Respect reply windows and never spam duplicate requests.',
-                  ),
-                  actions: [
-                    TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Got it')),
-                  ],
-                ),
-              ),
+              onTap: () => SprintXPolicies.showInvestorGuidelines(context),
             ),
           ],
         ),
@@ -202,35 +191,12 @@ class _InvestorsScreenState extends ConsumerState<InvestorsScreen> {
   }
 
   void _openSortDialog() {
-    const modes = ['Recommended', 'Nearest First', 'Name A–Z'];
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Sort Investors'),
-        children: modes
-            .map(
-              (m) => SimpleDialogOption(
-                onPressed: () {
-                  setState(() => _sortMode = m);
-                  Navigator.of(ctx).pop();
-                },
-                child: Row(
-                  children: [
-                    Icon(
-                      _sortMode == m
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_off_rounded,
-                      size: 19,
-                      color: const Color(0xFF7C3AED),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(m),
-                  ],
-                ),
-              ),
-            )
-            .toList(),
-      ),
+    showGlassSortDialog(
+      context,
+      title: 'Sort Investors',
+      options: const ['Recommended', 'Nearest First', 'Name A–Z'],
+      selected: _sortMode,
+      onSelected: (m) => setState(() => _sortMode = m),
     );
   }
 

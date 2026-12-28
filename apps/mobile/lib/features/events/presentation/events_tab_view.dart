@@ -1,69 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/glass_widgets.dart';
 import '../../../core/widgets/sprintx_alert_toast.dart';
+import '../../../core/widgets/sprintx_avatar.dart';
+import '../domain/events_models.dart';
+import 'event_detail_screen.dart';
 
-const Color _kEventBlue = Color(0xFF1B4FE0);
-const Color _kConfirmGreen = Color(0xFF22C96B);
-
-class EventPreviewItem {
-  const EventPreviewItem({
-    required this.id,
-    required this.dayLabel,
-    required this.monthLabel,
-    required this.title,
-    required this.dateLine,
-    required this.venue,
-    required this.organizer,
-    required this.pricePaise,
-    required this.about,
-  });
-
-  final String id;
-  final String dayLabel;
-  final String monthLabel;
-  final String title;
-  final String dateLine;
-  final String venue;
-  final String organizer;
-  final int pricePaise;
-  final String about;
-
-  String get formattedPrice {
-    if (pricePaise == 0) return 'Free';
-    final rupees = pricePaise / 100;
-    return '₹${rupees.toStringAsFixed(pricePaise % 100 == 0 ? 0 : 2)}';
-  }
-}
-
-const List<EventPreviewItem> kPreviewEvents = [
-  EventPreviewItem(
-    id: 'ev-1',
-    dayLabel: '10',
-    monthLabel: 'JUNE',
-    title: 'AI & Robotics Innovation @T-Hub Hyd',
-    dateLine: '14 December, 2026 · 4:00 PM – 9:00 PM',
-    venue: 'T-Hub Amphi Theater, Hyderabad',
-    organizer: 'T-Hub',
-    pricePaise: 19250,
-    about: 'Join founders, robotics builders, and investors for live demos and pitch showcases.',
-  ),
-  EventPreviewItem(
-    id: 'ev-2',
-    dayLabel: '8',
-    monthLabel: 'JULY',
-    title: 'Healthcare & DeepTech Founders Meet',
-    dateLine: '8 July, 2026 · 10:00 AM – 2:00 PM',
-    venue: 'Bengaluru Innovation Center',
-    organizer: 'SprintX Community',
-    pricePaise: 0,
-    about: 'Networking, mentor clinics, and early-stage startup showcases.',
-  ),
-];
-
-/// Screen IDs: `EVT-MOB-001`, `PAY-MOB-001`, `TKT-MOB-001` (`Pro Max - 27, 32, 34..39`).
-class EventsTabView extends StatelessWidget {
+/// Editorial Liquid Glass **Upcoming Events** showcase inspired by
+/// full-bleed rounded photo cards with bottom frosted gradient fade scrims.
+class EventsTabView extends ConsumerWidget {
   const EventsTabView({
     super.key,
     this.query = '',
@@ -76,161 +23,138 @@ class EventsTabView extends StatelessWidget {
   final String sortMode;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(eventsProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark ? Colors.white : const Color(0xFF0F172A);
     final q = query.trim().toLowerCase();
-    final filtered = kPreviewEvents.where((e) {
+
+    final filtered = state.events.where((e) {
       final matchesFilter = switch (filter) {
-        'Free' => e.pricePaise == 0,
-        'Paid' => e.pricePaise > 0,
-        'Hyderabad' => e.venue.toLowerCase().contains('hyderabad'),
-        'Bengaluru' => e.venue.toLowerCase().contains('bengaluru'),
+        'Free' => e.isFree,
+        'Paid' => !e.isFree,
+        'Hyderabad' => e.city.toLowerCase() == 'hyderabad',
+        'Bengaluru' => e.city.toLowerCase() == 'bengaluru',
+        'Chennai' => e.city.toLowerCase() == 'chennai',
         _ => true,
       };
       final matchesQuery = q.isEmpty ||
           e.title.toLowerCase().contains(q) ||
-          e.venue.toLowerCase().contains(q);
+          e.venue.toLowerCase().contains(q) ||
+          e.city.toLowerCase().contains(q) ||
+          e.tags.any((t) => t.toLowerCase().contains(q));
       return matchesFilter && matchesQuery;
     }).toList();
 
     if (sortMode == 'Free First') {
-      filtered.sort((a, b) => a.pricePaise.compareTo(b.pricePaise));
+      filtered.sort((a, b) => a.priceInr.compareTo(b.priceInr));
     } else if (sortMode == 'Paid First') {
-      filtered.sort((a, b) => b.pricePaise.compareTo(a.pricePaise));
+      filtered.sort((a, b) => b.priceInr.compareTo(a.priceInr));
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Upcoming Events',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Upcoming Events',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: titleColor,
+              ),
+            ),
+            Text(
+              '${filtered.length} event(s)',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: isDark ? Colors.white60 : Colors.black54,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 10),
-        ...filtered.map(
-          (ev) => Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(18),
-              onTap: () => showEventDetailSheet(context, ev),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 54,
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFE4E6),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            ev.dayLabel,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 17,
-                              color: Color(0xFFBE123C),
-                            ),
-                          ),
-                          Text(
-                            ev.monthLabel,
-                            style: const TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFFBE123C),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            ev.title,
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                          ),
-                          const SizedBox(height: 3),
-                          Row(
-                            children: [
-                              const Icon(Icons.location_on_outlined,
-                                  size: 13, color: AppColors.textSecondary),
-                              const SizedBox(width: 3),
-                              Expanded(
-                                child: Text(
-                                  ev.venue,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: AppColors.lavenderWash,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        ev.formattedPrice,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: _kEventBlue,
-                        ),
-                      ),
-                    ),
-                  ],
+        const SizedBox(height: 12),
+        if (filtered.isEmpty)
+          GlassContainer(
+            borderRadius: 22,
+            blurSigma: 20,
+            boxShadow: const [],
+            padding: const EdgeInsets.all(24),
+            child: const Center(child: Text('No events match this filter.')),
+          )
+        else
+          for (final ev in filtered)
+            _EditorialEventCard(
+              event: ev,
+              saved: state.savedIds.contains(ev.id),
+              onToggleSave: () => ref.read(eventsProvider.notifier).toggleSaved(ev.id),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => EventDetailScreen(eventId: ev.id),
                 ),
               ),
             ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          width: double.infinity,
+        const SizedBox(height: 4),
+        // Upgraded Invite your friends glass banner
+        GlassContainer(
+          borderRadius: 22,
+          blurSigma: 22,
+          boxShadow: const [],
+          tintColor: const Color(0xFF06B6D4).withValues(alpha: isDark ? 0.16 : 0.12),
+          borderColor: const Color(0xFF06B6D4).withValues(alpha: 0.34),
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFCFFAFE), Color(0xFFEDE9FE)],
-            ),
-            borderRadius: BorderRadius.circular(16),
-          ),
           child: Row(
             children: [
-              const Expanded(
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF7C3AED).withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(Icons.card_giftcard_rounded, color: Color(0xFF7C3AED), size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Invite your friends',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: titleColor),
                     ),
                     Text(
-                      'Share SprintX ecosystem events with your network.',
-                      style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      'Share code DEMO15 for 15% off paid tickets!',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark ? Colors.white70 : const Color(0xFF475569),
+                      ),
                     ),
                   ],
                 ),
               ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _kEventBlue,
-                  minimumSize: const Size(86, 36),
+              const SizedBox(width: 8),
+              SizedBox(
+                height: 38,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(78, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed: () {
+                    Clipboard.setData(
+                      const ClipboardData(
+                        text: 'Join me at SprintX Events! Use DEMO15 for 15% OFF: https://sprintx.dev/events',
+                      ),
+                    );
+                    showSprintXSnack(context, 'Invite link & DEMO15 copied!');
+                  },
+                  child: const Text('INVITE', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
                 ),
-                onPressed: () {
-                  showSprintXSnack(context, 'Event invite link copied.');
-                },
-                child: const Text('INVITE', style: TextStyle(fontSize: 12)),
               ),
             ],
           ),
@@ -240,263 +164,237 @@ class EventsTabView extends StatelessWidget {
   }
 }
 
-Future<void> showEventDetailSheet(BuildContext context, EventPreviewItem event) {
-  return Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
-      fullscreenDialog: true,
-      builder: (ctx) => Scaffold(
-        appBar: AppBar(title: const Text('Event Details')),
-        body: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        height: 150,
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(18),
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF0F172A), _kEventBlue],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                        ),
-                        padding: const EdgeInsets.all(18),
-                        child: Align(
-                          alignment: Alignment.bottomLeft,
-                          child: Text(
-                            event.title,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          const Icon(Icons.calendar_today_outlined, size: 17, color: _kEventBlue),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text(event.dateLine)),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          const Icon(Icons.location_on_outlined, size: 17, color: _kEventBlue),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text(event.venue)),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-                      Text('About Event', style: Theme.of(ctx).textTheme.titleMedium),
-                      const SizedBox(height: 6),
-                      Text(
-                        event.about,
-                        style: const TextStyle(color: AppColors.textSecondary, height: 1.5),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: _kEventBlue),
-                  onPressed: () {
-                    Navigator.of(ctx).pushReplacement(
-                      MaterialPageRoute<void>(
-                        fullscreenDialog: true,
-                        builder: (_) => _RazorpayCheckoutPage(event: event),
-                      ),
-                    );
-                  },
-                  child: Text('BUY TICKET · ${event.formattedPrice}'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
+class _EditorialEventCard extends StatelessWidget {
+  const _EditorialEventCard({
+    required this.event,
+    required this.saved,
+    required this.onToggleSave,
+    required this.onTap,
+  });
 
-/// Checkout flow matching SprintX security rules: delegates card/UPI capture to Razorpay SDK
-/// (NEVER collects raw card numbers or CVV inside SprintX form fields).
-Future<void> showRazorpayCheckoutSheet(BuildContext context, EventPreviewItem event) {
-  return Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
-      fullscreenDialog: true,
-      builder: (_) => _RazorpayCheckoutPage(event: event),
-    ),
-  );
-}
-
-class _RazorpayCheckoutPage extends StatelessWidget {
-  const _RazorpayCheckoutPage({required this.event});
-
-  final EventPreviewItem event;
+  final EventItem event;
+  final bool saved;
+  final VoidCallback onToggleSave;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Checkout via Razorpay')),
-      body: MeshGradientBackdrop(
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      height: 220,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.45),
+          width: 1,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(25),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                GlassContainer(
-                  borderRadius: 22,
-                  blurSigma: 14,
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Checkout via Razorpay',
-                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                // Full-bleed high-craft event banner
+                Image.asset(
+                  event.bannerAsset,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [event.accentColor, const Color(0xFF0F172A)],
                       ),
-                      const SizedBox(height: 10),
-                      Text(
-                        event.pricePaise == 0
-                            ? 'Free registration — instant opaque QR ticket issued by backend.'
-                            : 'Cards, UPI (PhonePe / GPay / Paytm), and Net Banking are handled securely '
-                                'inside Razorpay Checkout. SprintX never stores card numbers or CVV.',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: AppColors.textSecondary,
-                          height: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Total Payment',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          Text(
-                            event.formattedPrice,
-                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const Spacer(),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: _kEventBlue),
-                onPressed: () {
-                  Navigator.of(context).pushReplacement(
-                    MaterialPageRoute<void>(
-                      fullscreenDialog: true,
-                      builder: (_) => _TicketConfirmationPage(event: event),
                     ),
-                  );
-                },
-                child: Text(
-                  event.pricePaise == 0 ? 'Confirm Free Ticket' : 'Confirm Preview Booking',
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        ),
-      ),
-    );
-  }
-}
-
-Future<void> showTicketConfirmationSheet(BuildContext context, EventPreviewItem event) {
-  return Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
-      fullscreenDialog: true,
-      builder: (_) => _TicketConfirmationPage(event: event),
-    ),
-  );
-}
-
-class _TicketConfirmationPage extends StatelessWidget {
-  const _TicketConfirmationPage({required this.event});
-
-  final EventPreviewItem event;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Ticket Confirmed')),
-      body: MeshGradientBackdrop(
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                const Spacer(),
-                GlassContainer(
-                  borderRadius: 24,
-                  blurSigma: 14,
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
+                // Bottom frosted gradient fade scrim (editorial reference vibe!)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.14),
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.48),
+                        Colors.black.withValues(alpha: 0.84),
+                      ],
+                      stops: const [0.0, 0.28, 0.62, 1.0],
+                    ),
+                  ),
+                ),
+                // Top floating date chip + bookmark
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  right: 12,
+                  child: Row(
                     children: [
-                      const CircleAvatar(
-                        radius: 34,
-                        backgroundColor: _kConfirmGreen,
-                        child: Icon(Icons.check_rounded, color: Colors.white, size: 40),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Your Booking is confirmed',
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        event.title,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: AppColors.textSecondary),
-                      ),
-                      const SizedBox(height: 20),
                       Container(
-                        padding: const EdgeInsets.all(18),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          border: Border.all(color: AppColors.border),
-                          borderRadius: BorderRadius.circular(16),
+                          color: Colors.white.withValues(alpha: 0.90),
+                          borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Column(
+                        child: Column(
                           children: [
-                            Icon(Icons.qr_code_2_rounded, size: 112, color: AppColors.textPrimary),
-                            SizedBox(height: 8),
                             Text(
-                              'Opaque token: spx_tkt_preview_only',
-                              style: TextStyle(fontSize: 12, fontFamily: 'monospace'),
+                              event.dayLabel,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                                height: 1.0,
+                                color: event.accentColor,
+                              ),
                             ),
                             Text(
-                              'Zero PII or payment info inside QR payload',
-                              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                              event.monthLabel,
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                color: event.accentColor,
+                              ),
                             ),
                           ],
                         ),
                       ),
+                      const Spacer(),
+                      InkWell(
+                        onTap: onToggleSave,
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.black.withValues(alpha: 0.38),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.40)),
+                          ),
+                          child: Icon(
+                            saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                            color: Colors.white,
+                            size: 19,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                const Spacer(),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: _kEventBlue),
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Done'),
+                // Bottom crisp typography + attendee stack + price pill
+                Positioned(
+                  left: 14,
+                  right: 14,
+                  bottom: 13,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        event.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 17.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          const Icon(Icons.location_on_outlined, size: 13.5, color: Colors.white70),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              event.venue,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white70, fontSize: 12),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 54,
+                            height: 24,
+                            child: Stack(
+                              children: const [
+                                Positioned(
+                                  left: 0,
+                                  child: SprintXAvatar(
+                                    name: 'A',
+                                    role: 'Founder',
+                                    avatarKey: 'founder_m',
+                                    radius: 11,
+                                    borderColor: Colors.white,
+                                    borderWidth: 1.2,
+                                  ),
+                                ),
+                                Positioned(
+                                  left: 14,
+                                  child: SprintXAvatar(
+                                    name: 'M',
+                                    role: 'Investor',
+                                    avatarKey: 'mentor_f',
+                                    radius: 11,
+                                    borderColor: Colors.white,
+                                    borderWidth: 1.2,
+                                  ),
+                                ),
+                                Positioned(
+                                  left: 28,
+                                  child: SprintXAvatar(
+                                    name: 'R',
+                                    role: 'Mentor',
+                                    avatarKey: 'mentor_m',
+                                    radius: 11,
+                                    borderColor: Colors.white,
+                                    borderWidth: 1.2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              '+${event.attendeeCount} Registered',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: event.isFree
+                                  ? const Color(0xFF10B981)
+                                  : Colors.white.withValues(alpha: 0.92),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              event.formattedPrice,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: event.isFree ? Colors.white : const Color(0xFF0F172A),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

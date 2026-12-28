@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/theme/glass_widgets.dart';
 import '../../../core/widgets/glass_module_header.dart';
 import '../../../core/widgets/sprintx_alert_toast.dart';
+import '../../../core/widgets/sprintx_policies.dart';
 
 class _HubItem {
   const _HubItem({
@@ -209,20 +210,7 @@ class _HubsScreenState extends State<HubsScreen> {
               iconColor: const Color(0xFF64748B),
               title: 'Hub Directory Info',
               subtitle: 'Incubator & accelerator partner details',
-              onTap: () => showDialog<void>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('Hub Partner Directory'),
-                  content: const Text(
-                    '• Tap any map pin or card to focus the hub location.\n'
-                    '• Connect with T-Hub, WE-Hub & partner incubators for cohort alerts and lab access.\n'
-                    '• Use Directions to copy live Google Maps coordinates.',
-                  ),
-                  actions: [
-                    TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Got it')),
-                  ],
-                ),
-              ),
+              onTap: () => SprintXPolicies.showHubGuidelines(context),
             ),
           ],
         ),

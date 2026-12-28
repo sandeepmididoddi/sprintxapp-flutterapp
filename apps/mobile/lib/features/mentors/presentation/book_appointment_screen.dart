@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/glass_widgets.dart';
+import '../../../core/widgets/glass_dialogs.dart';
 import '../../../core/widgets/sprintx_avatar.dart';
 import '../domain/mentor_models.dart';
 import 'my_schedule_screen.dart';
@@ -104,59 +105,40 @@ class _BookAppointmentScreenState extends ConsumerState<BookAppointmentScreen> {
       remindOneHourBefore: _remindOneHour,
     );
 
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.check_circle_rounded, color: Color(0xFF10B981)),
-            SizedBox(width: 8),
-            Expanded(child: Text('Booking Confirmed')),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${record.mentorName} · ${record.date.day} ${_months[record.date.month - 1]} · ${record.timeLabel}',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            Text('Amount: ₹${record.amountInr} INR'),
-            Text(
-              'Platform fee (${record.commissionPercent}%): ₹${record.platformFeeInr} · Mentor share: ₹${record.mentorPayoutInr}',
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-            const Divider(height: 20),
-            Text('Google Meet (Preview): ${record.meetLink}', style: const TextStyle(fontSize: 12)),
-            const SizedBox(height: 4),
-            Text('Notion Notes (Preview): ${record.notionPageUrl}', style: const TextStyle(fontSize: 12)),
-            const SizedBox(height: 8),
-            const Text(
-              'Cancellation >24h before slot gives a full refund & releases the slot.',
-              style: TextStyle(fontSize: 11.5, color: Color(0xFF10B981)),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              Navigator.of(context).pop();
-            },
-            child: const Text('Done'),
+    showGlassConfirmDialog(
+      context,
+      title: 'Booking Confirmed',
+      icon: Icons.check_circle_rounded,
+      accentColor: const Color(0xFF10B981),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${record.mentorName} · ${record.date.day} ${_months[record.date.month - 1]} · ${record.timeLabel}',
+            style: const TextStyle(fontWeight: FontWeight.w800),
           ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              Navigator.of(context).pushReplacement(
-                MaterialPageRoute<void>(builder: (_) => const MyScheduleScreen()),
-              );
-            },
-            child: const Text('View My Schedule'),
+          const SizedBox(height: 8),
+          Text('Amount: ₹${record.amountInr} INR'),
+          Text(
+            'Platform fee (${record.commissionPercent}%): ₹${record.platformFeeInr} · Mentor share: ₹${record.mentorPayoutInr}',
+            style: const TextStyle(fontSize: 12),
+          ),
+          const Divider(height: 18),
+          Text('Google Meet (Preview): ${record.meetLink}', style: const TextStyle(fontSize: 12)),
+          const SizedBox(height: 4),
+          Text('Notion Notes (Preview): ${record.notionPageUrl}', style: const TextStyle(fontSize: 12)),
+          const SizedBox(height: 8),
+          const Text(
+            'Cancellation >24h before slot gives a full refund & releases the slot.',
+            style: TextStyle(fontSize: 11.5, color: Color(0xFF10B981), fontWeight: FontWeight.w600),
           ),
         ],
+      ),
+      cancelLabel: 'Done',
+      confirmLabel: 'View My Schedule',
+      onConfirm: () => Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const MyScheduleScreen()),
       ),
     );
   }

@@ -203,14 +203,15 @@ void main() {
     await tester.tap(find.text('AI & Robotics Innovation @T-Hub Hyd'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('BUY TICKET · ₹192.50'));
+    await tester.tap(find.text('BUY TICKET →'));
     await tester.pumpAndSettle();
-    expect(find.text('Checkout via Razorpay'), findsAtLeastNWidgets(1));
+    expect(find.text('ONE-TIME PAYMENT · NO AUTOPAY'), findsOneWidget);
+    expect(find.text('One-Time Checkout'), findsOneWidget);
 
-    await tester.tap(find.text('Confirm Preview Booking'));
-    await tester.pumpAndSettle();
-    expect(find.text('Your Booking is confirmed'), findsOneWidget);
-    expect(find.text('Opaque token: spx_tkt_preview_only'), findsOneWidget);
+    await tester.tap(find.textContaining('Get QR Ticket'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('Payment completed in'), findsOneWidget);
   });
 
   testWidgets('Notifications tabs & Accept action and Chat send work', (

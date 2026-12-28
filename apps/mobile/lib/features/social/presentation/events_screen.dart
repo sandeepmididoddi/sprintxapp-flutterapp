@@ -1,20 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/glass_widgets.dart';
+import '../../../core/widgets/glass_dialogs.dart';
 import '../../../core/widgets/glass_module_header.dart';
+import '../../../core/widgets/sprintx_policies.dart';
+import '../../events/domain/events_models.dart';
 import '../../events/presentation/events_tab_view.dart';
+import '../../events/presentation/my_tickets_screen.dart';
 import '../../../core/widgets/sprintx_alert_toast.dart';
 
 /// Separate dedicated Events screen opened from the Home `Events` tile.
-class EventsScreen extends StatefulWidget {
+class EventsScreen extends ConsumerStatefulWidget {
   const EventsScreen({super.key});
 
   @override
-  State<EventsScreen> createState() => _EventsScreenState();
+  ConsumerState<EventsScreen> createState() => _EventsScreenState();
 }
 
-class _EventsScreenState extends State<EventsScreen> {
+class _EventsScreenState extends ConsumerState<EventsScreen> {
   String _query = '';
   String _selectedFilter = 'All';
   String _sortMode = 'Upcoming';
@@ -25,9 +30,11 @@ class _EventsScreenState extends State<EventsScreen> {
     GlassFilterOption(value: 'Paid', icon: Icons.confirmation_number_rounded),
     GlassFilterOption(value: 'Hyderabad', icon: Icons.location_on_rounded),
     GlassFilterOption(value: 'Bengaluru', icon: Icons.location_city_rounded),
+    GlassFilterOption(value: 'Chennai', icon: Icons.apartment_rounded),
   ];
 
   void _openEventsMenu() {
+    final ticketCount = ref.read(eventsProvider).tickets.length;
     showGlassMenuSheet(
       context,
       title: 'Events Menu',
@@ -39,19 +46,11 @@ class _EventsScreenState extends State<EventsScreen> {
               icon: Icons.confirmation_number_rounded,
               iconColor: const Color(0xFF10B981),
               title: 'My Tickets & Passes',
-              subtitle: 'QR passes & registered event history',
-              onTap: () => showDialog<void>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('My Tickets & Passes'),
-                  content: const Text(
-                    'Booked QR passes appear right after checkout.\n'
-                    'Tap any event card below to reserve a Free or Paid seat!',
-                  ),
-                  actions: [
-                    TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Got it')),
-                  ],
-                ),
+              subtitle: ticketCount == 0
+                  ? 'No QR passes yet — book an event below'
+                  : '$ticketCount QR pass(es) · Tap to scan',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const MyTicketsScreen()),
               ),
             ),
             GlassMenuItem(
@@ -113,20 +112,7 @@ class _EventsScreenState extends State<EventsScreen> {
               iconColor: const Color(0xFF64748B),
               title: 'Refund & Entry Policy',
               subtitle: 'QR check-in & cancellation rules',
-              onTap: () => showDialog<void>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('Refund & Entry Policy'),
-                  content: const Text(
-                    '• Present your SprintX QR pass at the venue check-in desk.\n'
-                    '• Paid event cancellations >24h before start qualify for full refund.\n'
-                    '• Free RSVPs can be cancelled anytime to release your seat.',
-                  ),
-                  actions: [
-                    TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Got it')),
-                  ],
-                ),
-              ),
+              onTap: () => SprintXPolicies.showEventGuidelines(context),
             ),
           ],
         ),
@@ -135,35 +121,12 @@ class _EventsScreenState extends State<EventsScreen> {
   }
 
   void _openSortDialog() {
-    const modes = ['Upcoming', 'Free First', 'Paid First'];
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Sort Events'),
-        children: modes
-            .map(
-              (m) => SimpleDialogOption(
-                onPressed: () {
-                  setState(() => _sortMode = m);
-                  Navigator.of(ctx).pop();
-                },
-                child: Row(
-                  children: [
-                    Icon(
-                      _sortMode == m
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_off_rounded,
-                      size: 19,
-                      color: const Color(0xFF7C3AED),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(m),
-                  ],
-                ),
-              ),
-            )
-            .toList(),
-      ),
+    showGlassSortDialog(
+      context,
+      title: 'Sort Events',
+      options: const ['Upcoming', 'Free First', 'Paid First'],
+      selected: _sortMode,
+      onSelected: (m) => setState(() => _sortMode = m),
     );
   }
 

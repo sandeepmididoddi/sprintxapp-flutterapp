@@ -6,9 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/dio_provider.dart';
 import '../../../core/services/live_sync_service.dart';
 import '../../../core/theme/glass_widgets.dart';
+import '../../../core/widgets/glass_dialogs.dart';
 import '../../../core/widgets/glass_module_header.dart';
 import '../../../core/widgets/sprintx_avatar.dart';
 import '../../../core/widgets/sprintx_cover.dart';
+import '../../../core/widgets/sprintx_policies.dart';
 import '../../auth/application/auth_providers.dart';
 import '../domain/mentor_models.dart';
 import 'become_mentor_wizard_screen.dart';
@@ -462,30 +464,28 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
     final refCode = (app['reference_code'] ?? '').toString();
     final email = (app['email'] ?? '').toString();
     final status = (app['status'] ?? 'PENDING_REVIEW').toString();
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Application $refCode'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Status: $status', style: const TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
-            Text('Govt ID: ${app['govt_id_type'] ?? '—'} (${app['govt_id_masked'] ?? '—'})'),
-            const SizedBox(height: 4),
-            Text('Education: ${app['education_degree'] ?? '—'}'),
-            const SizedBox(height: 8),
-            Text(
-              'Updates & your approval link will be sent to $email and unlocked right here automatically.',
-              style: const TextStyle(fontSize: 12.5),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+    showGlassConfirmDialog(
+      context,
+      title: 'Application $refCode',
+      icon: Icons.hourglass_top_rounded,
+      accentColor: const Color(0xFF0EA5E9),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Status: $status', style: const TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text('Govt ID: ${app['govt_id_type'] ?? '—'} (${app['govt_id_masked'] ?? '—'})'),
+          const SizedBox(height: 4),
+          Text('Education: ${app['education_degree'] ?? '—'}'),
+          const SizedBox(height: 8),
+          Text(
+            'Updates & your approval link will be sent to $email and unlocked right here automatically.',
+            style: const TextStyle(fontSize: 12),
+          ),
         ],
       ),
+      confirmLabel: 'I Understand & Continue',
     );
   }
 
@@ -581,30 +581,7 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
     );
   }
 
-  void _openPolicyDialog() {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Refund & Mentorship Policy'),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('• More than 24 hrs before slot: Full refund + automatic slot release.'),
-            SizedBox(height: 6),
-            Text('• Within 24 hrs before slot: Non-refundable unless mentor cancels.'),
-            SizedBox(height: 6),
-            Text('• Mentor cancellation: Immediate full refund.'),
-            SizedBox(height: 6),
-            Text('• 1-on-1 Google Meet links & Notion session notes attach automatically after payment confirmation.'),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Got it')),
-        ],
-      ),
-    );
-  }
+  void _openPolicyDialog() => SprintXPolicies.showMentorGuidelines(context);
 
   @override
   Widget build(BuildContext context) {

@@ -93,6 +93,13 @@ async def create_autopay_order(
     x_idempotency_key: str | None = Header(default=None, alias="X-Idempotency-Key"),
 ) -> dict[str, Any]:
     """Create idempotent payment order + optional UPI AutoPay / Card SI mandate."""
+    # Strict guard: Events & Mentors are ALWAYS one-time payments (NO AutoPay allowed!).
+    if payload.purpose.upper() in ("EVENT", "MENTOR") and payload.is_autopay:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="AutoPay is strictly disabled for one-time Event and Mentor payments.",
+        )
+
     idem_key = (x_idempotency_key or f"ord-{uuid.uuid4().hex}").strip()
 
     # Idempotency guard — prevents double charge on retry/network drop!

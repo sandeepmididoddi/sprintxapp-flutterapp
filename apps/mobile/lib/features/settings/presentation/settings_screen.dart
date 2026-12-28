@@ -13,7 +13,9 @@ import '../../membership/application/membership_providers.dart';
 import '../../membership/presentation/badges_sheet.dart';
 import '../../membership/presentation/membership_plans_sheet.dart';
 import '../../social/application/social_providers.dart';
+import '../../../core/widgets/glass_dialogs.dart';
 import '../../../core/widgets/sprintx_alert_toast.dart';
+import '../../../core/widgets/sprintx_policies.dart';
 
 /// Trending modern Settings v2 inspired by clean grouped rounded cards
 /// with an atmospheric header and live client-side search (Light & Dark safe).
@@ -390,27 +392,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           title: 'Delete Account',
           titleColor: Colors.redAccent,
           onTap: () {
-            showDialog<void>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('Delete Account?'),
-                content: const Text(
-                  'This deactivates your SprintX account via DELETE /api/v1/me. '
-                  'Financial/audit records are retained per policy.',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(),
-                    child: const Text('Cancel'),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.of(ctx).pop();
-                      showSprintXSnack(context, 'Account deletion request ready (backend wired).');
-                    },
-                    child: const Text('Confirm', style: TextStyle(color: Colors.redAccent)),
-                  ),
-                ],
+            showGlassConfirmDialog(
+              context,
+              title: 'Delete Account?',
+              icon: Icons.priority_high_rounded,
+              accentColor: const Color(0xFFDC2626),
+              body: const Text(
+                'This deactivates your SprintX account via DELETE /api/v1/me. '
+                'Financial and safety audit records are retained privately for 90 days per policy.',
+              ),
+              cautionNote: 'Account deletion cannot be undone once finalized.',
+              cancelLabel: 'Cancel',
+              confirmLabel: 'Confirm Delete',
+              onConfirm: () => showSprintXAlertToast(
+                context,
+                type: SprintXAlertType.error,
+                title: 'Deletion Requested',
+                message: 'Account deletion request ready (backend wired).',
               ),
             );
           },
@@ -418,6 +416,50 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ];
 
     final aboutItems = <Widget>[
+      if (_matches('Privacy Policy', 'data security kyc'))
+        _SettingsTile(
+          icon: Icons.privacy_tip_outlined,
+          iconColor: const Color(0xFF2563EB),
+          title: 'Privacy Policy',
+          trailingText: 'v1.2',
+          onTap: () => SprintXPolicies.showPrivacyPolicy(context),
+        ),
+      if (_matches('Terms & Conditions', 'rules guidelines safety suspension'))
+        _SettingsTile(
+          icon: Icons.gavel_rounded,
+          iconColor: const Color(0xFF7C3AED),
+          title: 'Terms & Conditions',
+          trailingText: 'v1.1',
+          onTap: () => SprintXPolicies.showTermsAndConditions(context),
+        ),
+      if (_matches('Investors Guidelines', 'pitch etiquette verified'))
+        _SettingsTile(
+          icon: Icons.account_balance_outlined,
+          iconColor: iconColor,
+          title: 'Investor Connect Guidelines',
+          onTap: () => SprintXPolicies.showInvestorGuidelines(context),
+        ),
+      if (_matches('Hubs Guidelines', 'accelerators incubators directory'))
+        _SettingsTile(
+          icon: Icons.hub_outlined,
+          iconColor: iconColor,
+          title: 'Hub Partner Guidelines',
+          onTap: () => SprintXPolicies.showHubGuidelines(context),
+        ),
+      if (_matches('Events Policy', 'tickets refund qr entry'))
+        _SettingsTile(
+          icon: Icons.confirmation_number_outlined,
+          iconColor: iconColor,
+          title: 'Events Refund & Entry Policy',
+          onTap: () => SprintXPolicies.showEventGuidelines(context),
+        ),
+      if (_matches('Mentors Policy', 'sessions refund meet notion'))
+        _SettingsTile(
+          icon: Icons.workspace_premium_outlined,
+          iconColor: iconColor,
+          title: 'Mentorship & Refund Policy',
+          onTap: () => SprintXPolicies.showMentorGuidelines(context),
+        ),
       if (_matches('API Health Diagnostics', 'backend status'))
         _SettingsTile(
           icon: Icons.monitor_heart_outlined,
