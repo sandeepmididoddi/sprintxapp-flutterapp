@@ -64,6 +64,11 @@ from app.models.membership import (
     UserBadge,
     UserSubscription,
 )
+from app.models.payment_methods import (
+    PaymentMethodAuditLog,
+    SavedPaymentMethod,
+    UserBillingProfile,
+)
 from app.models.payments_ledger import (
     LedgerOrderStatus,
     MandateRail,
@@ -90,6 +95,11 @@ from app.models.mentors import (
     SyncJobStatus,
     UserAppIntegration,
 )
+from app.models.tracking_sync import (
+    EventTicketPass,
+    MentorBookingSync,
+    MentorSlotConfig,
+)
 from app.models.social import (
     Comment,
     Connection,
@@ -113,6 +123,7 @@ __all__ = [
     "BillingCycle",
     "DiscountKind",
     "EmailLog",
+    "EventTicketPass",
     "GovtIdType",
     "InvoiceStatus",
     "LedgerOrderStatus",
@@ -125,12 +136,15 @@ __all__ = [
     "OfferDiscount",
     "OfferScope",
     "PaymentMandate",
+    "PaymentMethodAuditLog",
     "PaymentOrderLedger",
     "PaymentWebhookLog",
     "PolicyDocument",
+    "SavedPaymentMethod",
     "SubscriptionInvoice",
     "SubscriptionStatus",
     "UserBadge",
+    "UserBillingProfile",
     "UserModerationAudit",
     "UserSubscription",
     "Booking",
@@ -159,6 +173,8 @@ __all__ = [
     "MentorAvailabilitySlot",
     "MentorBooking",
     "MentorBookingStatus",
+    "MentorBookingSync",
+    "MentorSlotConfig",
     "MentorProfile",
     "MentorshipRequest",
     "Message",

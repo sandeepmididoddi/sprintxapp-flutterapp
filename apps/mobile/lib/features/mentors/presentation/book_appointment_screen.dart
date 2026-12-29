@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/glass_widgets.dart';
-import '../../../core/widgets/glass_dialogs.dart';
 import '../../../core/widgets/sprintx_avatar.dart';
+import '../../auth/application/auth_providers.dart';
+import '../../membership/presentation/payment_result_screen.dart';
+import '../../payments/domain/payment_methods_models.dart';
+import '../../payments/presentation/payment_methods_screen.dart';
 import '../domain/mentor_models.dart';
 import 'my_schedule_screen.dart';
 import '../../../core/widgets/sprintx_alert_toast.dart';
@@ -36,20 +39,6 @@ class _BookAppointmentScreenState extends ConsumerState<BookAppointmentScreen> {
   ];
 
   static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  static const _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
 
   late final List<DateTime> _dates = List.generate(
     10,
@@ -85,7 +74,7 @@ class _BookAppointmentScreenState extends ConsumerState<BookAppointmentScreen> {
     }
   }
 
-  void _confirmBooking() {
+  Future<void> _confirmBooking() async {
     final notifier = ref.read(mentorsProvider.notifier);
     if (!notifier.canBookToday) {
       showSprintXSnack(context, 'Pilot daily limit (3 bookings/day) reached to protect free-tier quotas.');
@@ -96,49 +85,67 @@ class _BookAppointmentScreenState extends ConsumerState<BookAppointmentScreen> {
       return;
     }
 
-    final record = notifier.addBooking(
-      mentor: widget.mentor,
-      date: _selectedDate,
-      timeLabel: _selectedTime!,
-      bookingType: _bookingType,
-      topic: _selectedTopic,
-      remindOneHourBefore: _remindOneHour,
-    );
+    final amountInr = _bookingType == MentorBookingType.fullDay
+        ? widget.mentor.dailyRateInr
+        : widget.mentor.hourlyRateInr;
+    final draftEmail = ref.read(onboardingDraftProvider).email;
 
-    showGlassConfirmDialog(
-      context,
-      title: 'Booking Confirmed',
-      icon: Icons.check_circle_rounded,
-      accentColor: const Color(0xFF10B981),
-      body: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '${record.mentorName} · ${record.date.day} ${_months[record.date.month - 1]} · ${record.timeLabel}',
-            style: const TextStyle(fontWeight: FontWeight.w800),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (payCtx) => PaymentMethodsScreen(
+          intent: PaymentIntent(
+            purpose: PaymentPurpose.mentor,
+            title: '${widget.mentor.name} · $_selectedTopic',
+            subtitle:
+                '${_selectedDate.day}/${_selectedDate.month} · $_selectedTime (${_bookingType == MentorBookingType.fullDay ? 'Full Day' : 'Hourly'})',
+            referenceId: widget.mentor.id,
+            baseAmountInr: amountInr,
+            defaultEmail: draftEmail,
+            promos: const [
+              PaymentPromo(code: 'DEMO15', label: '15% OFF Mentorship', isPercent: true, value: 15),
+            ],
+            onConfirmCheckout: (res) async {
+              final nav = Navigator.of(payCtx);
+              if (res.outcome == PaymentOutcome.success) {
+                final record = notifier.addBooking(
+                  mentor: widget.mentor,
+                  date: _selectedDate,
+                  timeLabel: _selectedTime!,
+                  bookingType: _bookingType,
+                  topic: _selectedTopic,
+                  remindOneHourBefore: _remindOneHour,
+                );
+                await nav.push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PaymentResultScreen(
+                      outcome: PaymentOutcome.success,
+                      planName: '${record.mentorName} · ${record.topic}',
+                      amountInr: res.totalInr,
+                      paymentMethod: res.paymentMethodLabel,
+                      isAutoPay: false,
+                      latencySeconds: res.latencySeconds,
+                    ),
+                  ),
+                );
+                nav.pushReplacement(
+                  MaterialPageRoute<void>(builder: (_) => const MyScheduleScreen()),
+                );
+              } else {
+                await nav.push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PaymentResultScreen(
+                      outcome: res.outcome,
+                      planName: '${widget.mentor.name} · $_selectedTopic',
+                      amountInr: res.totalInr,
+                      paymentMethod: res.paymentMethodLabel,
+                      isAutoPay: false,
+                    ),
+                  ),
+                );
+              }
+            },
           ),
-          const SizedBox(height: 8),
-          Text('Amount: ₹${record.amountInr} INR'),
-          Text(
-            'Platform fee (${record.commissionPercent}%): ₹${record.platformFeeInr} · Mentor share: ₹${record.mentorPayoutInr}',
-            style: const TextStyle(fontSize: 12),
-          ),
-          const Divider(height: 18),
-          Text('Google Meet (Preview): ${record.meetLink}', style: const TextStyle(fontSize: 12)),
-          const SizedBox(height: 4),
-          Text('Notion Notes (Preview): ${record.notionPageUrl}', style: const TextStyle(fontSize: 12)),
-          const SizedBox(height: 8),
-          const Text(
-            'Cancellation >24h before slot gives a full refund & releases the slot.',
-            style: TextStyle(fontSize: 11.5, color: Color(0xFF10B981), fontWeight: FontWeight.w600),
-          ),
-        ],
-      ),
-      cancelLabel: 'Done',
-      confirmLabel: 'View My Schedule',
-      onConfirm: () => Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const MyScheduleScreen()),
+        ),
       ),
     );
   }

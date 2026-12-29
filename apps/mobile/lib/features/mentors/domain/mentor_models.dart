@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/network/dio_provider.dart';
 import '../../../core/services/live_sync_service.dart';
 
 enum MentorBookingType { hourly, fullDay }
@@ -399,6 +401,11 @@ class MentorsNotifier extends Notifier<MentorsState> {
     _liveSub = live.events.listen(_handleLiveEvent);
     ref.onDispose(() => _liveSub?.cancel());
 
+    final isTest = !kIsWeb && const bool.fromEnvironment('FLUTTER_TEST');
+    if (!isTest) {
+      Future.microtask(_hydrateBookings);
+    }
+
     return MentorsState(
         mentors: kSeedMentors,
         bookmarkedIds: {'m1'},
@@ -467,6 +474,62 @@ class MentorsNotifier extends Notifier<MentorsState> {
       );
   }
 
+  MentorBookingRecord? _bookingFromJson(Map<String, dynamic> j) {
+    final ref = j['booking_ref']?.toString();
+    final mentorId = j['mentor_id']?.toString();
+    if (ref == null || ref.isEmpty || mentorId == null || mentorId.isEmpty) {
+      return null;
+    }
+    final isFullDay = j['booking_type']?.toString() == 'FULL_DAY';
+    final status = j['status']?.toString() ?? 'CONFIRMED';
+    final amount = (j['amount_inr'] as num?)?.toInt() ?? 0;
+    return MentorBookingRecord(
+      id: ref,
+      mentorId: mentorId,
+      mentorName: j['mentor_name']?.toString() ?? 'SprintX Mentor',
+      mentorRole: j['mentor_role']?.toString() ?? 'Verified Mentor',
+      topic: j['topic']?.toString() ?? 'Strategy Session',
+      date: DateTime.tryParse(j['slot_date']?.toString() ?? '') ?? DateTime.now(),
+      timeLabel: j['time_label']?.toString() ?? '10:30 AM',
+      bookingType: isFullDay ? MentorBookingType.fullDay : MentorBookingType.hourly,
+      amountInr: amount,
+      commissionPercent: (j['fee_pct'] as num?)?.toInt() ?? 10,
+      remindOneHourBefore: true,
+      meetLink: j['meet_link']?.toString() ?? '',
+      notionPageUrl: j['notion_url']?.toString() ?? '',
+      accentColor: isFullDay ? const Color(0xFF10B981) : const Color(0xFF7C3AED),
+      statusLabel: status,
+      refundStatusLabel:
+          status == 'REFUNDED' ? 'Refund initiated (synced)' : null,
+    );
+  }
+
+  Future<void> _hydrateBookings() async {
+    try {
+      final resp = await ref
+          .read(dioProvider)
+          .get<Map<String, dynamic>>('/mentors/bookings/sync');
+      final list = resp.data?['bookings'];
+      if (list is! List) return;
+      final remote = list
+          .whereType<Map<String, dynamic>>()
+          .map(_bookingFromJson)
+          .whereType<MentorBookingRecord>()
+          .toList();
+      if (remote.isEmpty) return;
+      final merged = <String, MentorBookingRecord>{};
+      for (final b in remote) {
+        merged[b.id] = b;
+      }
+      for (final b in state.bookings) {
+        merged.putIfAbsent(b.id, () => b);
+      }
+      state = state.copyWith(bookings: merged.values.toList());
+    } catch (_) {
+      // Safe offline fallback: keep local seed demos untouched.
+    }
+  }
+
   void _handleLiveEvent(LiveSyncEvent event) {
     if (event.type == 'mentor.updated') {
       final id = event.payload['id']?.toString() ?? event.payload['mentor_id']?.toString();
@@ -493,8 +556,16 @@ class MentorsNotifier extends Notifier<MentorsState> {
     } else if (event.type == 'booking.refunded') {
       final id = event.payload['booking_id']?.toString();
       if (id != null) {
-        cancelBooking(id);
+        cancelBooking(id, syncBackend: false);
       }
+    } else if (event.type == 'mentor.booking.updated') {
+      final parsed = _bookingFromJson(event.payload);
+      if (parsed == null) return;
+      final exists = state.bookings.any((b) => b.id == parsed.id);
+      final next = exists
+          ? state.bookings.map((b) => b.id == parsed.id ? parsed : b).toList()
+          : [parsed, ...state.bookings];
+      state = state.copyWith(bookings: next);
     } else if (event.type == 'mentor.live') {
       final id = event.payload['id']?.toString();
       final name = event.payload['name']?.toString();
@@ -594,7 +665,7 @@ class MentorsNotifier extends Notifier<MentorsState> {
         : mentor.hourlyRateInr;
     final short = DateTime.now().millisecondsSinceEpoch.toString().substring(7);
     final record = MentorBookingRecord(
-      id: 'bk_$short',
+      id: 'BK-$short',
       mentorId: mentor.id,
       mentorName: mentor.name,
       mentorRole: mentor.companyRole,
@@ -613,11 +684,38 @@ class MentorsNotifier extends Notifier<MentorsState> {
       statusLabel: 'CONFIRMED',
     );
     state = state.copyWith(bookings: [record, ...state.bookings]);
+
+    final isTest = !kIsWeb && const bool.fromEnvironment('FLUTTER_TEST');
+    if (!isTest) {
+      unawaited(
+        ref.read(dioProvider).post<dynamic>(
+          '/mentors/bookings/sync',
+          data: {
+            'booking_ref': record.id,
+            'mentor_id': mentor.id,
+            'mentor_name': mentor.name,
+            'mentor_role': mentor.companyRole,
+            'topic': topic,
+            'slot_date':
+                '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+            'time_label': timeLabel,
+            'booking_type':
+                bookingType == MentorBookingType.fullDay ? 'FULL_DAY' : 'HOURLY',
+            'base_inr': amountInr,
+            'amount_inr': amountInr,
+            'fee_pct': mentor.commissionPercent,
+            'payment_method': 'UPI (One-Time)',
+            'meet_link': record.meetLink,
+            'notion_url': record.notionPageUrl,
+          },
+        ).then((_) {}, onError: (_) {}),
+      );
+    }
     return record;
   }
 
   /// 24-hour cancellation & full refund policy.
-  void cancelBooking(String bookingId) {
+  void cancelBooking(String bookingId, {bool syncBackend = true}) {
     final now = DateTime.now();
     final updated = state.bookings.map((b) {
       if (b.id != bookingId) return b;
@@ -645,6 +743,16 @@ class MentorsNotifier extends Notifier<MentorsState> {
       );
     }).toList();
     state = state.copyWith(bookings: updated);
+
+    final isTest = !kIsWeb && const bool.fromEnvironment('FLUTTER_TEST');
+    if (syncBackend && !isTest) {
+      unawaited(
+        ref
+            .read(dioProvider)
+            .post<dynamic>('/mentors/bookings/sync/$bookingId/cancel')
+            .then((_) {}, onError: (_) {}),
+      );
+    }
   }
 
   void toggleAppConnection(String appId) {

@@ -5,9 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/glass_widgets.dart';
 import '../../../core/widgets/sprintx_alert_toast.dart';
 import '../../../core/widgets/sprintx_avatar.dart';
+import '../../auth/application/auth_providers.dart';
+import '../../membership/presentation/payment_result_screen.dart';
+import '../../payments/domain/payment_methods_models.dart';
+import '../../payments/presentation/payment_methods_screen.dart';
 import '../domain/events_models.dart';
-import 'event_checkout_screen.dart';
-import 'my_tickets_screen.dart';
+import 'ticket_confirmation_screen.dart';
 
 /// Modern Editorial Glass **Event Details** screen featuring:
 /// - Full-bleed rounded hero banner with bottom **blurred gradient fade scrim**
@@ -134,12 +137,89 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
       );
       showSprintXSnack(context, 'Free pass confirmed! QR: ${tkt.ticketCode}');
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const MyTicketsScreen()),
+        MaterialPageRoute<void>(
+          builder: (_) => TicketConfirmationScreen(ticket: tkt),
+        ),
       );
     } else {
+      final draftEmail = ref.read(onboardingDraftProvider).email;
+      final isCohort = ev.bookingKind.toUpperCase() == 'COHORT';
       Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => EventCheckoutScreen(event: ev, hold: hold),
+          builder: (payCtx) => PaymentMethodsScreen(
+            intent: PaymentIntent(
+              purpose: isCohort ? PaymentPurpose.cohort : PaymentPurpose.event,
+              title: ev.title,
+              subtitle: '$_qty Ticket(s) · ${ev.city}',
+              referenceId: hold.holdId,
+              baseAmountInr: ev.priceInr * _qty,
+              defaultEmail: draftEmail,
+              holdExpiresAt: hold.expiresAt,
+              promos: const [
+                PaymentPromo(code: 'DEMO15', label: '15% OFF Demo Day', isPercent: true, value: 15),
+                PaymentPromo(code: 'FEST200', label: '₹200 OFF Festive', isPercent: false, value: 200),
+              ],
+              onCancelOrExpire: () => notifier.releaseHold(hold.holdId),
+              onConfirmCheckout: (res) async {
+                final nav = Navigator.of(payCtx);
+                if (res.outcome == PaymentOutcome.success) {
+                  final created = notifier.confirmTicket(
+                    hold: hold,
+                    totalPaidInr: res.totalInr,
+                    discountInr: res.discountInr,
+                    gstInr: res.gstInr,
+                    paymentMethod: res.paymentMethodLabel,
+                    attendeeEmail: res.invoiceEmail,
+                    promoCode: res.promoCode,
+                  );
+                  await nav.push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PaymentResultScreen(
+                        outcome: PaymentOutcome.success,
+                        planName: '${ev.title} (${hold.qty} Ticket)',
+                        amountInr: res.totalInr,
+                        paymentMethod: res.paymentMethodLabel,
+                        isAutoPay: false,
+                        latencySeconds: res.latencySeconds,
+                      ),
+                    ),
+                  );
+                  nav.pushReplacement(
+                    MaterialPageRoute<void>(
+                      builder: (_) => TicketConfirmationScreen(ticket: created),
+                    ),
+                  );
+                } else if (res.outcome == PaymentOutcome.pending) {
+                  await nav.push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PaymentResultScreen(
+                        outcome: PaymentOutcome.pending,
+                        planName: '${ev.title} (${hold.qty} Ticket)',
+                        amountInr: res.totalInr,
+                        paymentMethod: res.paymentMethodLabel,
+                        isAutoPay: false,
+                      ),
+                    ),
+                  );
+                } else {
+                  notifier.releaseHold(hold.holdId);
+                  await nav.pushReplacement(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PaymentResultScreen(
+                        outcome: PaymentOutcome.failed,
+                        planName: '${ev.title} (${hold.qty} Ticket)',
+                        amountInr: res.totalInr,
+                        paymentMethod: res.paymentMethodLabel,
+                        isAutoPay: false,
+                        failureReason:
+                            'Payment declined — held seats have been released safely.',
+                      ),
+                    ),
+                  );
+                }
+              },
+            ),
+          ),
         ),
       );
     }

@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/glass_widgets.dart';
+import '../../auth/application/auth_providers.dart';
+import '../../payments/domain/payment_methods_models.dart';
+import '../../payments/presentation/payment_methods_screen.dart';
 import '../application/membership_providers.dart';
 import '../domain/membership_models.dart';
-import 'membership_checkout_screen.dart';
+import 'payment_result_screen.dart';
 import '../../../core/widgets/sprintx_alert_toast.dart';
 
 Future<void> showMembershipPlansSheet(BuildContext context) {
@@ -329,12 +332,77 @@ class _MembershipPlansSheetState extends ConsumerState<_MembershipPlansSheet> {
                                               : Colors.white,
                                         ),
                                         onPressed: () {
-                                          Navigator.of(context).pop();
-                                          Navigator.of(context).push(
+                                          final rootNav = Navigator.of(context);
+                                          final memNotifier = ref.read(membershipProvider.notifier);
+                                          final draftEmail = ref.read(onboardingDraftProvider).email;
+                                          rootNav.pop();
+                                          if (price == 0) {
+                                            final quote = memNotifier.quotePrice(
+                                              plan: plan,
+                                              cycle: _cycle,
+                                              promoCode: '',
+                                            );
+                                            memNotifier.activatePlan(
+                                              quote: quote,
+                                              paymentMethod: 'Free Tier',
+                                            );
+                                            showSprintXSnack(context, 'Switched to Free plan.');
+                                            return;
+                                          }
+                                          rootNav.push(
                                             MaterialPageRoute<void>(
-                                              builder: (_) => MembershipCheckoutScreen(
-                                                plan: plan,
-                                                initialCycle: _cycle,
+                                              builder: (payCtx) => PaymentMethodsScreen(
+                                                intent: PaymentIntent(
+                                                  purpose: PaymentPurpose.membership,
+                                                  title: '${plan.name} Membership',
+                                                  subtitle: '${_cycle.label} · AutoPay eligible',
+                                                  referenceId: plan.code,
+                                                  baseAmountInr: price,
+                                                  defaultEmail: draftEmail,
+                                                  promos: const [
+                                                    PaymentPromo(
+                                                        code: 'NYMEM25',
+                                                        label: '25% OFF Launch',
+                                                        isPercent: true,
+                                                        value: 25),
+                                                    PaymentPromo(
+                                                        code: 'PRO500',
+                                                        label: '₹500 OFF Pro',
+                                                        isPercent: false,
+                                                        value: 500),
+                                                  ],
+                                                  onConfirmCheckout: (res) async {
+                                                    final nav = Navigator.of(payCtx);
+                                                    MembershipInvoice? inv;
+                                                    if (res.outcome == PaymentOutcome.success) {
+                                                      final q = memNotifier.quotePrice(
+                                                        plan: plan,
+                                                        cycle: _cycle,
+                                                        promoCode: res.promoCode ?? '',
+                                                      );
+                                                      inv = memNotifier.activatePlan(
+                                                        quote: q,
+                                                        paymentMethod: res.paymentMethodLabel,
+                                                      );
+                                                    }
+                                                    await nav.push(
+                                                      MaterialPageRoute<void>(
+                                                        builder: (_) => PaymentResultScreen(
+                                                          outcome: res.outcome,
+                                                          planName: plan.name,
+                                                          amountInr: res.totalInr,
+                                                          paymentMethod: res.paymentMethodLabel,
+                                                          isAutoPay: res.isAutoPay,
+                                                          invoice: inv,
+                                                          latencySeconds: res.latencySeconds,
+                                                        ),
+                                                      ),
+                                                    );
+                                                    if (res.outcome == PaymentOutcome.success) {
+                                                      nav.pop();
+                                                    }
+                                                  },
+                                                ),
                                               ),
                                             ),
                                           );

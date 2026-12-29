@@ -7,6 +7,7 @@ import '../../../core/theme/glass_widgets.dart';
 import '../../../core/widgets/glass_dialogs.dart';
 import '../../../core/widgets/sprintx_alert_toast.dart';
 import '../domain/events_models.dart';
+import 'ticket_confirmation_screen.dart';
 
 /// Displays all confirmed & past Event QR Ticket Passes with real camera-scannable
 /// opaque QR tokens (`SPX-TKT-...`, zero PII encoded).
@@ -288,23 +289,43 @@ class _TicketPassCard extends ConsumerWidget {
                     Expanded(
                       child: SizedBox(
                         height: 42,
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(minimumSize: const Size(80, 42)),
-                          onPressed: () {
-                            Clipboard.setData(
-                              ClipboardData(
-                                text: 'SprintX Pass: ${ticket.eventTitle} · ${ticket.ticketCode}',
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(80, 42),
+                            backgroundColor: const Color(0xFF7C3AED),
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => TicketConfirmationScreen(
+                                ticket: ticket,
+                                showMyTicketsShortcut: false,
                               ),
-                            );
-                            showSprintXSnack(context, 'QR pass code copied!');
-                          },
-                          icon: const Icon(Icons.copy_rounded, size: 16),
-                          label: const Text('Copy Code'),
+                            ),
+                          ),
+                          icon: const Icon(Icons.receipt_long_rounded, size: 16),
+                          label: const Text('Map & Invoice'),
                         ),
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: 42,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(44, 42)),
+                        onPressed: () {
+                          Clipboard.setData(
+                            ClipboardData(
+                              text: 'SprintX Pass: ${ticket.eventTitle} · ${ticket.ticketCode}',
+                            ),
+                          );
+                          showSprintXSnack(context, 'QR pass code copied!');
+                        },
+                        child: const Icon(Icons.copy_rounded, size: 16),
+                      ),
+                    ),
                     if (isValid) ...[
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: SizedBox(
                           height: 42,

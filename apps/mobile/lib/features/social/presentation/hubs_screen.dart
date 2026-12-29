@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/theme/glass_widgets.dart';
 import '../../../core/widgets/glass_module_header.dart';
 import '../../../core/widgets/sprintx_alert_toast.dart';
+import '../../../core/widgets/sprintx_map_view.dart';
 import '../../../core/widgets/sprintx_policies.dart';
 
 class _HubItem {
@@ -94,8 +95,6 @@ class HubsScreen extends StatefulWidget {
 }
 
 class _HubsScreenState extends State<HubsScreen> {
-  static const _mapTilerKey = String.fromEnvironment('MAP_TILE_API_KEY');
-
   final MapController _mapController = MapController();
   String _query = '';
   String _filter = 'All';
@@ -119,14 +118,7 @@ class _HubsScreenState extends State<HubsScreen> {
     super.dispose();
   }
 
-  String _tileUrlTemplate(bool isDark) {
-    if (_mapTilerKey.isNotEmpty) {
-      final style = isDark ? 'streets-v2-dark' : 'streets-v2';
-      return 'https://api.maptiler.com/maps/$style/{z}/{x}/{y}.png?key=$_mapTilerKey';
-    }
-    final style = isDark ? 'dark_all' : 'light_all';
-    return 'https://{s}.basemaps.cartocdn.com/rastertiles/$style/{z}/{x}/{y}.png';
-  }
+  String _tileUrlTemplate(bool isDark) => SprintXMapView.tileUrlTemplate(isDark);
 
   void _focusHub(int index) {
     setState(() => _selectedPinIndex = index);
@@ -303,8 +295,8 @@ class _HubsScreenState extends State<HubsScreen> {
                             children: [
                               TileLayer(
                                 urlTemplate: _tileUrlTemplate(isDark),
-                                subdomains: const ['a', 'b', 'c', 'd'],
-                                userAgentPackageName: 'com.sprintx.sprintx_mobile',
+                                userAgentPackageName: 'com.sprintx.mobile',
+                                maxZoom: 19,
                               ),
                               MarkerLayer(
                                 markers: [

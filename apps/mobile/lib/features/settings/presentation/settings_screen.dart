@@ -12,6 +12,8 @@ import '../../auth/data/auth_repository.dart';
 import '../../membership/application/membership_providers.dart';
 import '../../membership/presentation/badges_sheet.dart';
 import '../../membership/presentation/membership_plans_sheet.dart';
+import '../../payments/domain/payment_methods_models.dart';
+import '../../payments/presentation/payment_methods_screen.dart';
 import '../../social/application/social_providers.dart';
 import '../../../core/widgets/glass_dialogs.dart';
 import '../../../core/widgets/sprintx_alert_toast.dart';
@@ -268,6 +270,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           title: 'Plan & Subscription',
           trailingText: mem.activePlan.name,
           onTap: () => showMembershipPlansSheet(context),
+        ),
+      if (_matches('Payment Methods & Billing', 'card upi rbi autopay country currency'))
+        _SettingsTile(
+          icon: Icons.credit_card_rounded,
+          iconColor: const Color(0xFF0EA5E9),
+          title: 'Payment Methods & Billing',
+          trailingText: '${ref.watch(paymentMethodsProvider).savedCards.length} card(s)',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => PaymentMethodsScreen(
+                intent: PaymentIntent(
+                  purpose: PaymentPurpose.manage,
+                  title: 'Payment Methods & Billing',
+                  subtitle: 'RBI CoFT tokenized cards, UPI & country',
+                  defaultEmail: draft.email,
+                ),
+              ),
+            ),
+          ),
         ),
       if (_matches('Badges', 'verified gems achievements'))
         _SettingsTile(

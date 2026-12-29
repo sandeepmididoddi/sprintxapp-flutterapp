@@ -32,6 +32,18 @@ class _MentorProfileSetupScreenState
     'FinTech',
   ];
 
+  static const _dayChoices = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const _slotChoices = <String>[
+    '09:00 AM',
+    '10:00 AM',
+    '11:30 AM',
+    '02:00 PM',
+    '03:00 PM',
+    '04:30 PM',
+    '05:30 PM',
+    '07:00 PM',
+  ];
+
   final _taglineCtrl = TextEditingController();
   final _bioCtrl = TextEditingController();
   final _hourlyCtrl = TextEditingController();
@@ -39,6 +51,9 @@ class _MentorProfileSetupScreenState
   final _availabilityCtrl = TextEditingController();
   final Set<String> _specialties = {};
   final Set<String> _tools = {'google_meet', 'google_calendar'};
+  final Set<String> _availableDays = {'Mon', 'Tue', 'Wed', 'Thu', 'Fri'};
+  final Set<String> _hourlySlots = {'10:00 AM', '11:30 AM', '03:00 PM', '05:30 PM'};
+  bool _fullDayEnabled = true;
   bool _saving = false;
   String? _error;
 
@@ -56,6 +71,40 @@ class _MentorProfileSetupScreenState
       _specialties.addAll(specs.map((e) => e.toString()));
     }
     if (_specialties.isEmpty) _specialties.add('Pitch Deck');
+    _loadExistingSlotConfig();
+  }
+
+  Future<void> _loadExistingSlotConfig() async {
+    final key = (widget.application['approved_mentor_id'] ??
+            widget.application['reference_code'] ??
+            '')
+        .toString();
+    if (key.isEmpty) return;
+    try {
+      final resp = await ref
+          .read(dioProvider)
+          .get<Map<String, dynamic>>('/mentors/$key/slots-config');
+      final cfg = resp.data?['config'];
+      if (cfg is Map<String, dynamic> && mounted) {
+        final days = (cfg['available_days'] as List?)?.map((e) => e.toString()).toList();
+        final slots = (cfg['hourly_slots'] as List?)?.map((e) => e.toString()).toList();
+        setState(() {
+          if (days != null && days.isNotEmpty) {
+            _availableDays
+              ..clear()
+              ..addAll(days);
+          }
+          if (slots != null && slots.isNotEmpty) {
+            _hourlySlots
+              ..clear()
+              ..addAll(slots);
+          }
+          _fullDayEnabled = cfg['full_day_enabled'] as bool? ?? true;
+        });
+      }
+    } catch (_) {
+      // Safe offline fallback
+    }
   }
 
   @override
@@ -107,6 +156,20 @@ class _MentorProfileSetupScreenState
           'availability_label': _availabilityCtrl.text.trim(),
         },
       );
+      final mentorKey = (widget.application['approved_mentor_id'] ??
+              widget.application['reference_code'] ??
+              '')
+          .toString();
+      if (mentorKey.isNotEmpty) {
+        await dio.patch<Map<String, dynamic>>(
+          '/mentors/$mentorKey/slots-config',
+          data: {
+            'available_days': _availableDays.toList(),
+            'hourly_slots': _hourlySlots.toList(),
+            'full_day_enabled': _fullDayEnabled,
+          },
+        );
+      }
       if (!mounted) return;
       Navigator.of(context).pop(resp.data?['application']);
     } catch (_) {
@@ -317,6 +380,59 @@ class _MentorProfileSetupScreenState
                                   },
                                 ),
                             ],
+                          ),
+                          const SizedBox(height: 12),
+                          Text('Weekly Available Days',
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: titleColor)),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: _dayChoices.map((d) {
+                              final active = _availableDays.contains(d);
+                              return FilterChip(
+                                label: Text(d, style: const TextStyle(fontSize: 11.5)),
+                                selected: active,
+                                onSelected: (v) => setState(() {
+                                  if (v) {
+                                    _availableDays.add(d);
+                                  } else if (_availableDays.length > 1) {
+                                    _availableDays.remove(d);
+                                  }
+                                }),
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 12),
+                          Text('Hourly Slots (Open / Block)',
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: titleColor)),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: _slotChoices.map((slot) {
+                              final active = _hourlySlots.contains(slot);
+                              return FilterChip(
+                                label: Text(slot, style: const TextStyle(fontSize: 11.5)),
+                                selected: active,
+                                onSelected: (v) => setState(() {
+                                  if (v) {
+                                    _hourlySlots.add(slot);
+                                  } else if (_hourlySlots.length > 1) {
+                                    _hourlySlots.remove(slot);
+                                  }
+                                }),
+                              );
+                            }).toList(),
+                          ),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              'Allow Full-Day Mentorship Bookings',
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: titleColor),
+                            ),
+                            value: _fullDayEnabled,
+                            onChanged: (v) => setState(() => _fullDayEnabled = v),
                           ),
                           if (_error != null) ...[
                             const SizedBox(height: 10),

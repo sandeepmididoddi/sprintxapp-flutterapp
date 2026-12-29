@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/glass_widgets.dart';
+import '../../../core/widgets/payment_provider_badges.dart';
 import '../../../core/widgets/sprintx_alert_toast.dart';
+import '../../auth/application/auth_providers.dart';
 import '../../membership/presentation/payment_result_screen.dart';
 import '../domain/events_models.dart';
-import 'my_tickets_screen.dart';
+import 'ticket_confirmation_screen.dart';
 
 /// Unified **One-Time Payment Checkout** for Events (`isAutoPay = false` ALWAYS!).
 /// Shares the exact visual DNA, UPI/Card/Wallet rails, GST math, and animated
@@ -33,22 +35,30 @@ class EventCheckoutScreen extends ConsumerStatefulWidget {
 class _EventCheckoutScreenState extends ConsumerState<EventCheckoutScreen> {
   String _method = 'UPI'; // UPI | CARD | WALLET (NetBanking parked!)
   String _upiApp = 'GPAY';
+  String _walletApp = 'AMAZON_PAY';
   final _upiIdCtrl = TextEditingController();
   final _cardNumberCtrl = TextEditingController();
   final _cardNameCtrl = TextEditingController();
   final _cardExpiryCtrl = TextEditingController();
   final _cardCvvCtrl = TextEditingController();
   final _promoCtrl = TextEditingController();
+  final _invoiceEmailCtrl = TextEditingController();
 
   EventPromoOffer? _appliedPromo;
   PaymentOutcome _previewOutcome = PaymentOutcome.success;
   bool _completed = false;
   late Duration _remaining;
   Timer? _timer;
+  late final EventsNotifier _eventsNotifier;
 
   @override
   void initState() {
     super.initState();
+    _eventsNotifier = ref.read(eventsProvider.notifier);
+    final draftEmail = ref.read(onboardingDraftProvider).email;
+    if (draftEmail.isNotEmpty) {
+      _invoiceEmailCtrl.text = draftEmail;
+    }
     _remaining = widget.hold.expiresAt.difference(DateTime.now());
     if (_remaining.isNegative) _remaining = Duration.zero;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -78,7 +88,7 @@ class _EventCheckoutScreenState extends ConsumerState<EventCheckoutScreen> {
     // Critical safety rule: ALWAYS release held seats if user leaves without paying!
     if (!_completed) {
       Future.microtask(
-        () => ref.read(eventsProvider.notifier).releaseHold(widget.hold.holdId),
+        () => _eventsNotifier.releaseHold(widget.hold.holdId),
       );
     }
     _upiIdCtrl.dispose();
@@ -87,6 +97,7 @@ class _EventCheckoutScreenState extends ConsumerState<EventCheckoutScreen> {
     _cardExpiryCtrl.dispose();
     _cardCvvCtrl.dispose();
     _promoCtrl.dispose();
+    _invoiceEmailCtrl.dispose();
     super.dispose();
   }
 
@@ -136,20 +147,23 @@ class _EventCheckoutScreenState extends ConsumerState<EventCheckoutScreen> {
         ? 'UPI ($_upiApp · One-Time)'
         : _method == 'CARD'
             ? 'Card (One-Time)'
-            : 'Amazon Pay Wallet';
+            : 'Wallet ($_walletApp · One-Time)';
 
     if (_previewOutcome == PaymentOutcome.success) {
       _completed = true;
       _timer?.cancel();
-      ref.read(eventsProvider.notifier).confirmTicket(
+      final createdTicket = ref.read(eventsProvider.notifier).confirmTicket(
             hold: widget.hold,
             totalPaidInr: totalInr,
             discountInr: discountInr,
             gstInr: gstInr,
             paymentMethod: paymentLabel,
+            attendeeEmail: _invoiceEmailCtrl.text.trim(),
+            promoCode: _appliedPromo?.code,
           );
       if (!mounted) return;
-      await Navigator.of(context).pushReplacement(
+      final nav = Navigator.of(context);
+      await nav.push(
         MaterialPageRoute<void>(
           builder: (_) => PaymentResultScreen(
             outcome: PaymentOutcome.success,
@@ -162,8 +176,10 @@ class _EventCheckoutScreenState extends ConsumerState<EventCheckoutScreen> {
         ),
       );
       if (!mounted) return;
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const MyTicketsScreen()),
+      nav.pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => TicketConfirmationScreen(ticket: createdTicket),
+        ),
       );
     } else if (_previewOutcome == PaymentOutcome.pending) {
       await Navigator.of(context).push(
@@ -410,27 +426,29 @@ class _EventCheckoutScreenState extends ConsumerState<EventCheckoutScreen> {
                             _methodTile('UPI', 'UPI Apps / UPI ID', 'GPay · PhonePe · Paytm · BHIM',
                                 Icons.qr_code_rounded, const Color(0xFF16A34A)),
                             if (_method == 'UPI') ...[
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 10),
                               Wrap(
                                 spacing: 8,
-                                runSpacing: 6,
+                                runSpacing: 8,
                                 children: [
                                   for (final app in const [
-                                    (id: 'GPAY', label: 'GPay'),
-                                    (id: 'PHONEPE', label: 'PhonePe'),
-                                    (id: 'PAYTM', label: 'Paytm'),
-                                    (id: 'BHIM', label: 'BHIM'),
-                                    (id: 'UPI_ID', label: 'UPI ID'),
+                                    (id: 'GPAY', label: 'GPay', color: Color(0xFF4285F4)),
+                                    (id: 'PHONEPE', label: 'PhonePe', color: Color(0xFF5F259F)),
+                                    (id: 'PAYTM', label: 'Paytm', color: Color(0xFF00BAF2)),
+                                    (id: 'BHIM', label: 'BHIM', color: Color(0xFF008938)),
+                                    (id: 'UPI_ID', label: 'UPI ID', color: Color(0xFF0F766E)),
                                   ])
-                                    ChoiceChip(
-                                      label: Text(app.label, style: const TextStyle(fontSize: 12)),
+                                    PaymentOptionChip(
+                                      providerId: app.id,
+                                      label: app.label,
+                                      accentColor: app.color,
                                       selected: _upiApp == app.id,
-                                      onSelected: (_) => setState(() => _upiApp = app.id),
+                                      onTap: () => setState(() => _upiApp = app.id),
                                     ),
                                 ],
                               ),
                               if (_upiApp == 'UPI_ID') ...[
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 10),
                                 TextField(
                                   controller: _upiIdCtrl,
                                   decoration: const InputDecoration(
@@ -442,8 +460,14 @@ class _EventCheckoutScreenState extends ConsumerState<EventCheckoutScreen> {
                               ],
                             ],
                             const Divider(height: 18),
-                            _methodTile('CARD', 'Credit / Debit Card', 'Visa · Mastercard · RuPay',
-                                Icons.credit_card_rounded, const Color(0xFF2563EB)),
+                            _methodTile(
+                              'CARD',
+                              'Credit / Debit Card',
+                              'Visa · Mastercard · RuPay',
+                              Icons.credit_card_rounded,
+                              const Color(0xFF2563EB),
+                              trailingBadges: const CardNetworkBadgesRow(),
+                            ),
                             if (_method == 'CARD') ...[
                               const SizedBox(height: 8),
                               TextField(
@@ -476,8 +500,46 @@ class _EventCheckoutScreenState extends ConsumerState<EventCheckoutScreen> {
                               ),
                             ],
                             const Divider(height: 18),
-                            _methodTile('WALLET', 'Wallets', 'Amazon Pay (NetBanking parked)',
-                                Icons.account_balance_wallet_rounded, const Color(0xFFF59E0B)),
+                            _methodTile(
+                              'WALLET',
+                              'Wallets',
+                              'Amazon Pay · Paytm · MobiKwik',
+                              Icons.account_balance_wallet_rounded,
+                              const Color(0xFFF59E0B),
+                              trailingBadges: const WalletBadgesRow(),
+                            ),
+                            if (_method == 'WALLET') ...[
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  for (final w in const [
+                                    (id: 'AMAZON_PAY', label: 'Amazon Pay', color: Color(0xFFFF9900)),
+                                    (id: 'PAYTM', label: 'Paytm', color: Color(0xFF00BAF2)),
+                                    (id: 'MOBIKWIK', label: 'MobiKwik', color: Color(0xFF1D4ED8)),
+                                  ])
+                                    PaymentOptionChip(
+                                      providerId: w.id,
+                                      label: w.label,
+                                      accentColor: w.color,
+                                      selected: _walletApp == w.id,
+                                      onTap: () => setState(() => _walletApp = w.id),
+                                    ),
+                                ],
+                              ),
+                            ],
+                            const Divider(height: 18),
+                            TextField(
+                              controller: _invoiceEmailCtrl,
+                              keyboardType: TextInputType.emailAddress,
+                              decoration: const InputDecoration(
+                                isDense: true,
+                                labelText: 'Email for PDF Invoice & QR Pass',
+                                hintText: 'founder@sprintx.dev',
+                                prefixIcon: Icon(Icons.mail_outline_rounded, size: 18),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -553,7 +615,14 @@ class _EventCheckoutScreenState extends ConsumerState<EventCheckoutScreen> {
     );
   }
 
-  Widget _methodTile(String id, String title, String sub, IconData icon, Color color) {
+  Widget _methodTile(
+    String id,
+    String title,
+    String sub,
+    IconData icon,
+    Color color, {
+    Widget? trailingBadges,
+  }) {
     final active = _method == id;
     return InkWell(
       borderRadius: BorderRadius.circular(14),
@@ -581,6 +650,10 @@ class _EventCheckoutScreenState extends ConsumerState<EventCheckoutScreen> {
                 ],
               ),
             ),
+            if (trailingBadges != null) ...[
+              trailingBadges,
+              const SizedBox(width: 6),
+            ],
             Icon(
               active ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
               color: active ? const Color(0xFF7C3AED) : Colors.grey,

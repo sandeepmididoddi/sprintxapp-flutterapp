@@ -6,6 +6,7 @@ let ws = null;
 let currentTab = "analytics";
 let currentSettingsSubtab = "appearance";
 let currentOfferScope = "MEMBERSHIP";
+let currentBookingSubtab = "mentors"; // mentors | events
 let showEmailOutbox = false;
 let activeReviewAppId = null;
 let reviewDraftChecks = {
@@ -73,6 +74,8 @@ const state = {
   ],
   archivedSnapshots: [],
   emailLogs: [],
+  eventTickets: [],
+  trackingKpis: null,
   policies: {
     privacy_policy: {
       title: "Privacy Policy",
@@ -231,6 +234,18 @@ function connectWebSocket() {
           if (currentTab === "mentors" || currentTab === "analytics") {
             renderTab(currentTab);
           }
+        } else if (msg.type === "event.ticket.updated" && msg.payload) {
+          upsertEventTicket(msg.payload);
+          showToast(`Event ticket ${msg.payload.ticket_code} → ${msg.payload.status}`);
+          if (currentTab === "bookings" || currentTab === "analytics") {
+            renderTab(currentTab);
+          }
+        } else if (msg.type === "mentor.booking.updated" && msg.payload) {
+          upsertMentorBooking(msg.payload);
+          showToast(`Booking ${msg.payload.booking_ref} → ${msg.payload.status}`);
+          if (currentTab === "bookings" || currentTab === "analytics") {
+            renderTab(currentTab);
+          }
         } else if (msg.type === "email.logged" && msg.payload) {
           const exists = state.emailLogs.some((e) => e.id === msg.payload.id);
           if (!exists) state.emailLogs.unshift(msg.payload);
@@ -279,9 +294,12 @@ async function pushLiveBroadcast(eventType, payload, label) {
 }
 
 function renderAnalytics() {
-  const revenue = state.bookings
+  const localRev = state.bookings
     .filter((b) => b.status === "CONFIRMED")
     .reduce((acc, b) => acc + b.amount, 0);
+  const k = state.trackingKpis;
+  const revenue = k && k.total_revenue_inr > 0 ? k.total_revenue_inr : localRev;
+  const validTickets = k ? k.valid_event_tickets : (state.eventTickets?.length || 0);
   const pendingCount = state.approvals.filter((a) => isPendingStatus(a.status)).length;
 
   return `
@@ -299,12 +317,12 @@ function renderAnalytics() {
       <div class="glass-card kpi-card">
         <div class="kpi-label">Pending Approvals</div>
         <div class="kpi-value">${pendingCount}</div>
-        <div class="kpi-delta">Sign-ins & applications</div>
+        <div class="kpi-delta">${validTickets} valid event pass(es)</div>
       </div>
       <div class="glass-card kpi-card">
         <div class="kpi-label">Confirmed Revenue (INR)</div>
         <div class="kpi-value">₹${revenue.toLocaleString("en-IN")}</div>
-        <div class="kpi-delta">Pilot fixed infra: ₹0</div>
+        <div class="kpi-delta">Events + Mentors live sync</div>
       </div>
     </div>
     <div class="glass-card table-card">
@@ -631,23 +649,143 @@ function renderEvents() {
   return `<div class="glass-card table-card"><table><thead><tr><th>Event</th><th>Venue</th><th>Ticket (₹)</th><th>Seats</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
+function upsertEventTicket(t) {
+  if (!t || !t.ticket_code) return;
+  const idx = state.eventTickets.findIndex((x) => x.ticket_code === t.ticket_code);
+  if (idx >= 0) {
+    state.eventTickets[idx] = { ...state.eventTickets[idx], ...t };
+  } else {
+    state.eventTickets.unshift(t);
+  }
+}
+
+function upsertMentorBooking(b) {
+  if (!b || !b.booking_ref) return;
+  const row = {
+    id: b.booking_ref,
+    user: b.mentee_name || "SprintX User",
+    mentor: b.mentor_name,
+    slot: `${b.slot_date} · ${b.time_label}`,
+    amount: Number(b.amount_inr) || 0,
+    feePct: Number(b.fee_pct) || 10,
+    status: b.status || "CONFIRMED",
+    sync: `<span class="sync-pair">${CHECK_MINI_SVG} Meet · ${CHECK_MINI_SVG} Notion</span>`,
+    isDb: true,
+  };
+  const idx = state.bookings.findIndex((x) => x.id === row.id);
+  if (idx >= 0) {
+    state.bookings[idx] = row;
+  } else {
+    state.bookings.unshift(row);
+  }
+}
+
+async function loadAdminTracking() {
+  try {
+    const resp = await fetch(`${API_BASE}/admin/tracking`);
+    if (!resp.ok) return;
+    const data = await resp.json();
+    if (data.kpis) state.trackingKpis = data.kpis;
+    if (Array.isArray(data.tickets)) {
+      [...data.tickets].reverse().forEach((t) => upsertEventTicket(t));
+    }
+    if (Array.isArray(data.bookings)) {
+      [...data.bookings].reverse().forEach((b) => upsertMentorBooking(b));
+    }
+    if (currentTab === "bookings" || currentTab === "analytics") {
+      renderTab(currentTab);
+    }
+  } catch (_) { }
+  try {
+    const tr = await fetch(`${API_BASE}/admin/payment-methods/summary`);
+    if (tr.ok) {
+      state.tokenSummary = await tr.json();
+      if (currentTab === "memberships") renderTab("memberships");
+    }
+  } catch (_) { }
+}
+
 function renderBookings() {
+  const validTickets = state.eventTickets.filter((t) => t.status === "VALID" || t.status === "CHECKED_IN");
+  const subtabBar = `
+    <div class="subtab-bar">
+      <button class="subtab-btn ${currentBookingSubtab === "mentors" ? "active" : ""}" onclick="setBookingSubtab('mentors')">Mentor Bookings (${state.bookings.length})</button>
+      <button class="subtab-btn ${currentBookingSubtab === "events" ? "active" : ""}" onclick="setBookingSubtab('events')">Event Tickets &amp; QR (${state.eventTickets.length})</button>
+      <button class="btn-ghost" style="margin-left:auto;" onclick="loadAdminTracking()">Refresh Live DB</button>
+    </div>`;
+
+  if (currentBookingSubtab === "events") {
+    const rows = state.eventTickets.length === 0
+      ? `<tr><td colspan="8" class="muted sm" style="text-align:center;padding:20px;">No Event/Cohort QR tickets recorded yet. Book a Free or Paid pass on Mobile to see live sync here!</td></tr>`
+      : state.eventTickets
+          .map(
+            (t) => `
+        <tr>
+          <td><strong>${escHtml(t.ticket_code)}</strong><div class="muted xs">${escHtml(t.invoice_number || "—")} · ${escHtml(t.payment_method || "Free RSVP")}</div></td>
+          <td><span class="kyc-chip">${escHtml(t.booking_kind || "EVENT")}</span> <strong>${escHtml(t.event_title)}</strong><div class="muted xs">${escHtml(t.attendee_name || "Guest")} · ${escHtml(t.city || "")}</div></td>
+          <td>${escHtml(t.qty)}</td>
+          <td>${t.promo_code ? `<span class="badge-amber">${escHtml(t.promo_code)}</span>` : "—"}</td>
+          <td>₹${escHtml(t.total_inr)}</td>
+          <td>${t.invoice_emailed_at ? `<span class="badge-green">EMAILED</span>` : `<span class="badge-amber">PENDING</span>`}</td>
+          <td><span class="${t.status === "VALID" || t.status === "CHECKED_IN" ? "badge-green" : "badge-red"}">${escHtml(t.status)}</span></td>
+          <td>
+            ${t.status === "VALID" ? `<button class="btn-green" onclick="checkInEventTicket('${escHtml(t.ticket_code)}')">Check-In</button> <button class="btn-red" onclick="cancelEventTicket('${escHtml(t.ticket_code)}')">Refund/Release</button>` : "—"}
+          </td>
+        </tr>`
+          )
+          .join("");
+    return `${subtabBar}
+      <div class="glass-card table-card">
+        <p class="muted sm" style="margin-bottom:10px;">Active valid passes: <strong>${validTickets.reduce((a, x) => a + Number(x.qty || 1), 0)} seat(s)</strong> · One-Time Payments Only (Zero AutoPay). Invoice emails logged in Approvals → Email Outbox.</p>
+        <table>
+          <thead><tr><th>QR / Invoice</th><th>Event / Cohort &amp; Attendee</th><th>Qty</th><th>Promo</th><th>INR</th><th>Mail</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+  }
+
   const rows = state.bookings
     .map(
       (b) => `
       <tr>
-        <td><strong>${b.user}</strong></td>
-        <td>${b.mentor}</td>
-        <td>${b.slot}</td>
-        <td>₹${b.amount} <span class="muted xs">(${b.feePct}%)</span></td>
+        <td><strong>${escHtml(b.user)}</strong><div class="muted xs">${escHtml(b.id)}</div></td>
+        <td>${escHtml(b.mentor)}</td>
+        <td>${escHtml(b.slot)}</td>
+        <td>₹${escHtml(b.amount)} <span class="muted xs">(${escHtml(b.feePct)}%)</span></td>
         <td>${b.sync}</td>
-        <td><span class="${b.status === "CONFIRMED" ? "badge-green" : "badge-amber"}">${b.status}</span></td>
-        <td><button class="btn-red" onclick="refundBooking('${b.id}')">Issue Refund</button></td>
+        <td><span class="${b.status === "CONFIRMED" ? "badge-green" : "badge-amber"}">${escHtml(b.status)}</span></td>
+        <td>${b.status === "CONFIRMED" ? `<button class="btn-red" onclick="refundBooking('${escHtml(b.id)}')">Issue Refund</button>` : "—"}</td>
       </tr>`
     )
     .join("");
-  return `<div class="glass-card table-card"><table><thead><tr><th>User</th><th>Mentor</th><th>Slot</th><th>INR</th><th>Sync</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `${subtabBar}<div class="glass-card table-card"><table><thead><tr><th>User</th><th>Mentor</th><th>Slot</th><th>INR</th><th>Sync</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
+
+window.setBookingSubtab = (sub) => {
+  currentBookingSubtab = sub;
+  renderTab("bookings");
+};
+window.loadAdminTracking = loadAdminTracking;
+window.checkInEventTicket = async (code) => {
+  try {
+    const resp = await fetch(`${API_BASE}/admin/tickets/${encodeURIComponent(code)}/check-in`, { method: "POST" });
+    const data = await resp.json();
+    if (!resp.ok) { showToast(data.detail || "Check-in failed"); return; }
+    upsertEventTicket(data.ticket);
+    renderTab("bookings");
+    showToast(`✓ Checked in ${code}`);
+  } catch (_) { showToast("Could not reach Core API (:8000)"); }
+};
+window.cancelEventTicket = async (code) => {
+  try {
+    const resp = await fetch(`${API_BASE}/events/tickets/${encodeURIComponent(code)}/cancel`, { method: "POST" });
+    const data = await resp.json();
+    if (!resp.ok) { showToast(data.detail || "Cancel failed"); return; }
+    upsertEventTicket(data.ticket);
+    renderTab("bookings");
+    showToast(`✓ Refunded/released ${code}`);
+  } catch (_) { showToast("Could not reach Core API (:8000)"); }
+};
 
 function renderOffers() {
   const list = state.offers.filter((o) => o.scope === currentOfferScope);
@@ -795,10 +933,11 @@ function renderMemberships() {
     )
     .join("");
   return `
-    <div class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px;">
+    <div class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px;">
       <div class="glass-card kpi-card"><div class="kpi-label">Active Paid Subs</div><div class="kpi-value">${activeSubs}</div><div class="kpi-delta">Pro + Scale tiers</div></div>
       <div class="glass-card kpi-card"><div class="kpi-label">Estimated MRR</div><div class="kpi-value">₹${mrr.toLocaleString("en-IN")}</div><div class="kpi-delta">INR monthly run rate</div></div>
       <div class="glass-card kpi-card"><div class="kpi-label">Promo Scope</div><div class="kpi-value">MEMBERSHIP</div><div class="kpi-delta">Managed in Discounts &amp; Offers</div></div>
+      <div class="glass-card kpi-card"><div class="kpi-label">RBI Token Vault</div><div class="kpi-value">${state.tokenSummary?.active_tokens ?? 0}</div><div class="kpi-delta">${state.tokenSummary?.revoked_tokens ?? 0} revoked · Zero PAN</div></div>
     </div>
     <div class="glass-card table-card">
       <p class="muted sm" style="margin-bottom:12px;">All prices are in INR (₹). Saving instantly broadcasts <code>membership.plans_updated</code> to mobile &amp; web apps.</p>
@@ -872,9 +1011,14 @@ window.toggleInvestor = (id) => {
   renderTab(currentTab);
   pushLiveBroadcast("investor.updated", { id: inv.id, verified: inv.verified }, `${inv.name} verified → ${inv.verified}`);
 };
-window.refundBooking = (id) => {
+window.refundBooking = async (id) => {
   const b = state.bookings.find((x) => x.id === id);
   if (!b) return;
+  if (b.isDb) {
+    try {
+      await fetch(`${API_BASE}/mentors/bookings/sync/${encodeURIComponent(id)}/cancel`, { method: "POST" });
+    } catch (_) { }
+  }
   b.status = "REFUNDED";
   renderTab(currentTab);
   pushLiveBroadcast("booking.refunded", { booking_id: b.id }, `Refund initiated for ${b.user}`);
@@ -896,6 +1040,7 @@ document.getElementById("login-btn").addEventListener("click", () => {
     renderTab("analytics");
     updateApprovalsBadge();
     loadAdminApplications();
+    loadAdminTracking();
     connectWebSocket();
   } else {
     document.getElementById("login-error").classList.remove("hidden");

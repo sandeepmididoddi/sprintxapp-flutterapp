@@ -205,13 +205,36 @@ void main() {
 
     await tester.tap(find.text('BUY TICKET →'));
     await tester.pumpAndSettle();
-    expect(find.text('ONE-TIME PAYMENT · NO AUTOPAY'), findsOneWidget);
-    expect(find.text('One-Time Checkout'), findsOneWidget);
+    expect(find.text('Payments'), findsOneWidget);
+    expect(find.text('ONE-TIME ONLY · NO AUTOPAY'), findsOneWidget);
+    expect(find.text('Google Pay'), findsOneWidget);
+    expect(find.text('PhonePe'), findsOneWidget);
 
-    await tester.tap(find.textContaining('Get QR Ticket'));
+    await tester.tap(find.textContaining('Next · Review'));
+    await tester.pumpAndSettle();
+    expect(find.text('Step 2 · Review & Pay'), findsOneWidget);
+    expect(
+      find.text('Strictly One-Time Payment · Zero AutoPay / Mandate'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.textContaining('Confirm'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('Payment completed in'), findsOneWidget);
+
+    await tester.tap(find.textContaining('Done'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Ticket & Invoice'), findsOneWidget);
+    expect(find.text('Zero PII or payment data encoded inside QR'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Download PDF'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Download PDF'), findsOneWidget);
+    expect(find.text('Email Invoice'), findsOneWidget);
   });
 
   testWidgets('Notifications tabs & Accept action and Chat send work', (

@@ -48,6 +48,8 @@ dependencies:
   local_auth: ^3.0.4
   google_fonts: ^8.2.1
   qr_flutter: ^4.1.0
+  pdf: ^3.14.0
+  printing: ^5.16.0
 
 dev_dependencies:
   flutter_test:

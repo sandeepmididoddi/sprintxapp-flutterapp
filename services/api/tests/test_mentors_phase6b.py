@@ -3,8 +3,11 @@
 from collections.abc import AsyncIterator
 from datetime import date, timedelta
 
+import uuid
+
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.auth.verifier import TokenVerificationError, get_token_verifier
@@ -12,6 +15,7 @@ from app.core.config import get_settings
 from app.db.base import Base
 from app.db.session import get_db_session
 from app.main import create_app
+from app.models.identity import Role, User, UserRole
 from app.schemas.identity import VerifiedIdentity
 
 
@@ -20,6 +24,7 @@ class FakeVerifier:
         self._users = {
             "tok-mentor": VerifiedIdentity(provider_uid="mentor1", email="mentor@sprintx.test"),
             "tok-mentee": VerifiedIdentity(provider_uid="mentee1", email="mentee@sprintx.test"),
+            "tok-admin": VerifiedIdentity(provider_uid="admin1", email="admin@sprintx.test"),
         }
 
     async def verify_id_token(self, token: str) -> VerifiedIdentity:
@@ -45,6 +50,7 @@ async def client() -> AsyncIterator[AsyncClient]:
     verifier = FakeVerifier()
     app.dependency_overrides[get_db_session] = _override_db
     app.dependency_overrides[get_token_verifier] = lambda: verifier
+    app.state.test_sf = session_factory
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
@@ -81,10 +87,33 @@ async def test_mentors_full_booking_and_commission_flow(client: AsyncClient) -> 
     assert mentor["is_verified"] is False
     assert mentor["commission_percent"] == 10
 
-    # 2. Admin verifies and marks as Top/Featured -> commission becomes 15%
-    verify_resp = await client.patch(
+    # 2a. Non-admin MUST be denied (strict AdminUserDep RBAC!)
+    denied = await client.patch(
         f"/api/v1/admin/mentors/{mentor_id}/verify",
         headers=hm,
+        json={"is_verified": True, "is_featured_famous": True},
+    )
+    assert denied.status_code == 403
+
+    # 2b. Real Admin verifies and marks as Top/Featured -> commission becomes 15%
+    ha = {"Authorization": "Bearer tok-admin"}
+    admin_sess = await client.post("/api/v1/auth/session", headers=ha)
+    admin_uid = admin_sess.json()["user"]["id"]
+    async with client._transport.app.state.test_sf() as db:  # type: ignore[attr-defined]
+        admin_user = await db.get(User, uuid.UUID(admin_uid))
+        admin_role = (
+            await db.execute(select(Role).where(Role.name == "admin"))
+        ).scalar_one_or_none()
+        if admin_role is None:
+            admin_role = Role(name="admin", description="Admin")
+            db.add(admin_role)
+            await db.flush()
+        db.add(UserRole(user_id=admin_user.id, role_id=admin_role.id))
+        await db.commit()
+
+    verify_resp = await client.patch(
+        f"/api/v1/admin/mentors/{mentor_id}/verify",
+        headers=ha,
         json={"is_verified": True, "is_featured_famous": True},
     )
     assert verify_resp.status_code == 200

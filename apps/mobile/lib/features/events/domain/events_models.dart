@@ -1,8 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/dio_provider.dart';
+import '../../../core/services/live_sync_service.dart';
+import '../../auth/application/auth_providers.dart';
 
 class EventItem {
   const EventItem({
@@ -24,6 +29,9 @@ class EventItem {
     this.tags = const ['Startup', 'Networking'],
     this.accentColor = const Color(0xFF7C3AED),
     this.customCoverUrl,
+    this.bookingKind = 'EVENT',
+    this.latitude = 17.4348,
+    this.longitude = 78.3845,
   });
 
   final String id;
@@ -44,6 +52,9 @@ class EventItem {
   final List<String> tags;
   final Color accentColor;
   final String? customCoverUrl;
+  final String bookingKind; // EVENT | COHORT
+  final double latitude;
+  final double longitude;
 
   bool get isFree => priceInr == 0;
   String get formattedPrice => isFree ? 'Free' : '₹$priceInr';
@@ -68,6 +79,9 @@ class EventItem {
       tags: tags,
       accentColor: accentColor,
       customCoverUrl: customCoverUrl,
+      bookingKind: bookingKind,
+      latitude: latitude,
+      longitude: longitude,
     );
   }
 }
@@ -103,6 +117,15 @@ class EventTicketRecord {
     required this.status,
     required this.bookedAt,
     this.orderId,
+    this.bookingKind = 'EVENT',
+    this.invoiceNumber = '',
+    this.attendeeName = 'SprintX Guest',
+    this.attendeeEmail = '',
+    this.city = 'Hyderabad',
+    this.latitude = 17.4348,
+    this.longitude = 78.3845,
+    this.baseInr = 0,
+    this.invoiceEmailedAt,
   });
 
   /// Opaque QR token — contains ZERO PII (email/phone/card).
@@ -118,11 +141,24 @@ class EventTicketRecord {
   final int gstInr;
   final String paymentMethod;
   final String bannerAsset;
-  final String status; // VALID | CANCELLED | REFUNDED
+  final String status; // VALID | CHECKED_IN | CANCELLED | REFUNDED
   final DateTime bookedAt;
   final String? orderId;
+  final String bookingKind; // EVENT | COHORT
+  final String invoiceNumber;
+  final String attendeeName;
+  final String attendeeEmail;
+  final String city;
+  final double latitude;
+  final double longitude;
+  final int baseInr;
+  final DateTime? invoiceEmailedAt;
 
-  EventTicketRecord copyWith({String? status}) {
+  EventTicketRecord copyWith({
+    String? status,
+    String? attendeeEmail,
+    DateTime? invoiceEmailedAt,
+  }) {
     return EventTicketRecord(
       ticketCode: ticketCode,
       eventId: eventId,
@@ -139,6 +175,15 @@ class EventTicketRecord {
       status: status ?? this.status,
       bookedAt: bookedAt,
       orderId: orderId,
+      bookingKind: bookingKind,
+      invoiceNumber: invoiceNumber,
+      attendeeName: attendeeName,
+      attendeeEmail: attendeeEmail ?? this.attendeeEmail,
+      city: city,
+      latitude: latitude,
+      longitude: longitude,
+      baseInr: baseInr,
+      invoiceEmailedAt: invoiceEmailedAt ?? this.invoiceEmailedAt,
     );
   }
 }
@@ -188,6 +233,9 @@ const List<EventItem> kSeedEvents = [
     attendeeCount: 82,
     tags: ['AI / Robotics', 'Live Demo', 'Networking'],
     accentColor: Color(0xFF7C3AED),
+    bookingKind: 'EVENT',
+    latitude: 17.4348,
+    longitude: 78.3845,
   ),
   EventItem(
     id: 'ev-2',
@@ -208,6 +256,9 @@ const List<EventItem> kSeedEvents = [
     attendeeCount: 56,
     tags: ['Healthcare', 'DeepTech', 'Free Pass'],
     accentColor: Color(0xFF059669),
+    bookingKind: 'COHORT',
+    latitude: 12.9716,
+    longitude: 77.5946,
   ),
   EventItem(
     id: 'ev-3',
@@ -228,6 +279,9 @@ const List<EventItem> kSeedEvents = [
     attendeeCount: 136,
     tags: ['Demo Day', 'Fundraising', 'Pitch'],
     accentColor: Color(0xFFDB2777),
+    bookingKind: 'EVENT',
+    latitude: 17.4718,
+    longitude: 78.3724,
   ),
   EventItem(
     id: 'ev-4',
@@ -248,6 +302,9 @@ const List<EventItem> kSeedEvents = [
     attendeeCount: 101,
     tags: ['EV Mobility', 'CleanTech', 'Summit'],
     accentColor: Color(0xFF0284C7),
+    bookingKind: 'COHORT',
+    latitude: 12.9915,
+    longitude: 80.2417,
   ),
 ];
 
@@ -282,16 +339,105 @@ class EventsState {
 class EventsNotifier extends Notifier<EventsState> {
   static const holdDuration = Duration(minutes: 10);
   final Map<String, Timer> _expiryTimers = {};
+  StreamSubscription<LiveSyncEvent>? _liveSub;
 
   @override
   EventsState build() {
+    final live = ref.watch(liveSyncProvider);
+    _liveSub?.cancel();
+    _liveSub = live.events.listen(_handleLiveEvent);
+
     ref.onDispose(() {
+      _liveSub?.cancel();
       for (final t in _expiryTimers.values) {
         t.cancel();
       }
       _expiryTimers.clear();
     });
+
+    final isTest = !kIsWeb && const bool.fromEnvironment('FLUTTER_TEST');
+    if (!isTest) {
+      Future.microtask(_hydrateTickets);
+    }
     return const EventsState(events: kSeedEvents);
+  }
+
+  void _handleLiveEvent(LiveSyncEvent event) {
+    if (event.type != 'event.ticket.updated') return;
+    final parsed = _ticketFromJson(event.payload);
+    if (parsed == null) return;
+    final exists = state.tickets.any((t) => t.ticketCode == parsed.ticketCode);
+    final next = exists
+        ? state.tickets
+            .map((t) => t.ticketCode == parsed.ticketCode ? parsed : t)
+            .toList()
+        : [parsed, ...state.tickets];
+    state = state.copyWith(tickets: next);
+  }
+
+  EventTicketRecord? _ticketFromJson(Map<String, dynamic> j) {
+    final code = j['ticket_code']?.toString();
+    final eventId = j['event_id']?.toString();
+    if (code == null || code.isEmpty || eventId == null || eventId.isEmpty) {
+      return null;
+    }
+    final bookedRaw = j['created_at']?.toString() ?? '';
+    return EventTicketRecord(
+      ticketCode: code,
+      eventId: eventId,
+      eventTitle: j['event_title']?.toString() ?? 'SprintX Event',
+      dateLine: j['date_line']?.toString() ?? '',
+      venue: j['venue']?.toString() ?? '',
+      organizer: j['organizer']?.toString() ?? 'SprintX',
+      qty: (j['qty'] as num?)?.toInt() ?? 1,
+      totalPaidInr: (j['total_inr'] as num?)?.toInt() ?? 0,
+      discountInr: (j['discount_inr'] as num?)?.toInt() ?? 0,
+      gstInr: (j['gst_inr'] as num?)?.toInt() ?? 0,
+      paymentMethod: j['payment_method']?.toString() ?? 'UPI (One-Time)',
+      bannerAsset: j['banner_asset']?.toString().isNotEmpty == true
+          ? j['banner_asset'].toString()
+          : 'assets/images/event_ai_robotics.jpg',
+      status: j['status']?.toString() ?? 'VALID',
+      bookedAt: DateTime.tryParse(bookedRaw) ?? DateTime.now(),
+      orderId: j['order_id']?.toString(),
+      bookingKind: j['booking_kind']?.toString() ?? 'EVENT',
+      invoiceNumber: j['invoice_number']?.toString() ?? '',
+      attendeeName: j['attendee_name']?.toString() ?? 'SprintX Guest',
+      attendeeEmail: j['attendee_email']?.toString() ?? '',
+      city: j['city']?.toString() ?? 'Hyderabad',
+      latitude: (j['latitude'] as num?)?.toDouble() ?? 17.4348,
+      longitude: (j['longitude'] as num?)?.toDouble() ?? 78.3845,
+      baseInr: (j['base_inr'] as num?)?.toInt() ?? 0,
+      invoiceEmailedAt: j['invoice_emailed_at'] != null
+          ? DateTime.tryParse(j['invoice_emailed_at'].toString())
+          : null,
+    );
+  }
+
+  Future<void> _hydrateTickets() async {
+    try {
+      final resp = await ref
+          .read(dioProvider)
+          .get<Map<String, dynamic>>('/events/tickets/me');
+      final list = resp.data?['tickets'];
+      if (list is! List) return;
+      final remote = list
+          .whereType<Map<String, dynamic>>()
+          .map(_ticketFromJson)
+          .whereType<EventTicketRecord>()
+          .toList();
+      if (remote.isEmpty) return;
+      final merged = <String, EventTicketRecord>{};
+      for (final t in remote) {
+        merged[t.ticketCode] = t;
+      }
+      for (final t in state.tickets) {
+        merged.putIfAbsent(t.ticketCode, () => t);
+      }
+      state = state.copyWith(tickets: merged.values.toList());
+    } catch (_) {
+      // Safe offline fallback: keep local in-memory tickets untouched.
+    }
   }
 
   void toggleSaved(String eventId) {
@@ -350,15 +496,30 @@ class EventsNotifier extends Notifier<EventsState> {
     required int gstInr,
     required String paymentMethod,
     String? orderId,
+    String? attendeeName,
+    String? attendeeEmail,
+    String? promoCode,
   }) {
     _expiryTimers.remove(hold.holdId)?.cancel();
     final ev = state.events.firstWhere((e) => e.id == hold.eventId);
+    final draft = ref.read(onboardingDraftProvider);
+    final fullName = '${draft.firstName} ${draft.lastName}'.trim();
+    final resolvedName = (attendeeName ?? '').trim().isNotEmpty
+        ? attendeeName!.trim()
+        : (fullName.isNotEmpty ? fullName : 'SprintX Guest');
+    final resolvedEmail = (attendeeEmail ?? '').trim().isNotEmpty
+        ? attendeeEmail!.trim()
+        : draft.email.trim();
     final randHex = List.generate(
       8,
       (_) => math.Random().nextInt(16).toRadixString(16).toUpperCase(),
     ).join();
+    final prefix = ev.bookingKind == 'COHORT' ? 'CHT' : 'EVT';
+    final ticketCode = 'SPX-TKT-$randHex';
+    final invNo = 'INV-$prefix-${DateTime.now().year}-${randHex.substring(0, 6)}';
+    final baseInr = ev.priceInr * hold.qty;
     final ticket = EventTicketRecord(
-      ticketCode: 'SPX-TKT-$randHex',
+      ticketCode: ticketCode,
       eventId: ev.id,
       eventTitle: ev.title,
       dateLine: ev.dateLine,
@@ -373,6 +534,15 @@ class EventsNotifier extends Notifier<EventsState> {
       status: 'VALID',
       bookedAt: DateTime.now(),
       orderId: orderId ?? 'ord_$randHex',
+      bookingKind: ev.bookingKind,
+      invoiceNumber: invNo,
+      attendeeName: resolvedName,
+      attendeeEmail: resolvedEmail,
+      city: ev.city,
+      latitude: ev.latitude,
+      longitude: ev.longitude,
+      baseInr: baseInr,
+      invoiceEmailedAt: resolvedEmail.isNotEmpty ? DateTime.now() : null,
     );
 
     final updatedHolds = Map<String, EventSeatHold>.from(state.activeHolds)..remove(hold.holdId);
@@ -384,7 +554,73 @@ class EventsNotifier extends Notifier<EventsState> {
       activeHolds: updatedHolds,
       tickets: [ticket, ...state.tickets],
     );
+
+    final isTest = !kIsWeb && const bool.fromEnvironment('FLUTTER_TEST');
+    if (!isTest) {
+      unawaited(
+        ref.read(dioProvider).post<dynamic>(
+          '/events/tickets',
+          data: {
+            'ticket_code': ticket.ticketCode,
+            'booking_kind': ev.bookingKind,
+            'invoice_number': invNo,
+            'attendee_name': resolvedName,
+            'attendee_email': resolvedEmail,
+            'event_id': ev.id,
+            'event_title': ev.title,
+            'city': ev.city,
+            'venue': ev.venue,
+            'latitude': ev.latitude,
+            'longitude': ev.longitude,
+            'organizer': ev.organizer,
+            'date_line': ev.dateLine,
+            'banner_asset': ev.bannerAsset,
+            'qty': ticket.qty,
+            'base_inr': baseInr,
+            'discount_inr': discountInr,
+            'gst_inr': gstInr,
+            'total_inr': totalPaidInr,
+            'promo_code': promoCode,
+            'payment_method': paymentMethod,
+            'order_id': ticket.orderId,
+          },
+        ).then((_) {}, onError: (_) {}),
+      );
+    }
     return ticket;
+  }
+
+  /// Sends (or re-sends) the GST invoice + QR ticket email via Core API outbox/SMTP.
+  Future<bool> sendInvoiceEmail({
+    required String ticketCode,
+    required String email,
+    String? attendeeName,
+  }) async {
+    final trimmed = email.trim();
+    if (trimmed.isEmpty || !trimmed.contains('@')) return false;
+
+    final updatedLocal = state.tickets
+        .map((t) => t.ticketCode == ticketCode
+            ? t.copyWith(attendeeEmail: trimmed, invoiceEmailedAt: DateTime.now())
+            : t)
+        .toList();
+    state = state.copyWith(tickets: updatedLocal);
+
+    final isTest = !kIsWeb && const bool.fromEnvironment('FLUTTER_TEST');
+    if (isTest) return true;
+    try {
+      await ref.read(dioProvider).post<dynamic>(
+        '/events/tickets/$ticketCode/send-invoice',
+        data: {
+          'email': trimmed,
+          if (attendeeName != null && attendeeName.trim().isNotEmpty)
+            'attendee_name': attendeeName.trim(),
+        },
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Cancels a valid ticket & atomically restores its seats back to the event.
@@ -405,6 +641,16 @@ class EventsNotifier extends Notifier<EventsState> {
             : e)
         .toList();
     state = state.copyWith(tickets: updatedTickets, events: updatedEvents);
+
+    final isTest = !kIsWeb && const bool.fromEnvironment('FLUTTER_TEST');
+    if (!isTest) {
+      unawaited(
+        ref
+            .read(dioProvider)
+            .post<dynamic>('/events/tickets/$ticketCode/cancel')
+            .then((_) {}, onError: (_) {}),
+      );
+    }
   }
 }
 

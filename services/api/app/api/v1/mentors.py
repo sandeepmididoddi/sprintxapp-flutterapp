@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Header, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
-from app.auth.dependencies import CurrentUserDep, DbSessionDep
+from app.auth.dependencies import AdminUserDep, CurrentUserDep, DbSessionDep
 from app.core.config import get_settings
 from app.models.mentors import SlotType
 from app.services.live_hub import live_hub
@@ -127,7 +127,7 @@ async def update_mentor_pricing(
 async def verify_mentor(
     mentor_id: uuid.UUID,
     payload: MentorVerifyRequest,
-    _: CurrentUserDep,
+    _: AdminUserDep,
     session: DbSessionDep,
 ) -> MentorProfileResponse:
     return await MentorsService(session).verify_mentor(mentor_id, payload)
