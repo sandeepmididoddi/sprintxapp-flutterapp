@@ -58,6 +58,19 @@ def create_app() -> FastAPI:
 
     register_exception_handlers(app)
     app.include_router(api_v1_router, prefix=settings.api_prefix)
+
+    @app.get("/", tags=["health"])
+    async def root() -> dict[str, object]:
+        return {
+            "service": settings.service_name,
+            "status": "ok",
+            "version": settings.version,
+            "environment": settings.environment,
+            "docs": "/docs",
+            "health": f"{settings.api_prefix}/health",
+            "events_catalog": f"{settings.api_prefix}/events/catalog",
+        }
+
     return app
 
 
