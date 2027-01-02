@@ -50,6 +50,8 @@ dependencies:
   qr_flutter: ^4.1.0
   pdf: ^3.14.0
   printing: ^5.16.0
+  video_player: ^2.14.1
+  curved_navigation_bar_pro: ^2.2.3
 
 dev_dependencies:
   flutter_test:

@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/network/auth_header.dart';
+import '../../../core/network/dio_provider.dart';
 import '../../../core/services/live_sync_service.dart';
 import '../domain/membership_models.dart';
 
@@ -149,7 +152,56 @@ class MembershipNotifier extends Notifier<MembershipState> {
     _wsSub?.cancel();
     _wsSub = live.events.listen(_handleLiveEvent);
     ref.onDispose(() => _wsSub?.cancel());
+
+    final isTest = !kIsWeb && const bool.fromEnvironment('FLUTTER_TEST');
+    if (!isTest) {
+      Future.microtask(_hydrateFromApi);
+    }
     return const MembershipState();
+  }
+
+  Future<void> _hydrateFromApi() async {
+    try {
+      final dio = ref.read(dioProvider);
+      final plansResp = await dio.get<dynamic>('/memberships/plans');
+      final rawPlans = plansResp.data is List
+          ? plansResp.data as List
+          : (plansResp.data is Map ? (plansResp.data['plans'] as List?) : null);
+      if (rawPlans != null && rawPlans.isNotEmpty) {
+        final next = state.plans.map((local) {
+          final match = rawPlans
+              .whereType<Map<String, dynamic>>()
+              .where((r) => r['code']?.toString() == local.code)
+              .firstOrNull;
+          if (match == null) return local;
+          return local.copyWith(
+            name: match['name']?.toString(),
+            priceMonthlyInr: (match['price_monthly_inr'] as num?)?.toInt(),
+            priceYearlyInr: (match['price_yearly_inr'] as num?)?.toInt(),
+            mentorFeeDiscountPct: (match['mentor_fee_discount_pct'] as num?)?.toInt(),
+            isActive: match['is_active'] as bool?,
+          );
+        }).toList();
+        state = state.copyWith(plans: next);
+      }
+
+      final auth = await getFirebaseAuthOptions();
+      if (auth == null) return;
+      final meResp = await dio.get<Map<String, dynamic>>('/me/membership', options: auth);
+      final data = meResp.data;
+      if (data == null) return;
+      final activeCode = data['active_plan'] is Map
+          ? data['active_plan']['code']?.toString()
+          : data['plan_code']?.toString();
+      if (activeCode != null && activeCode.isNotEmpty) {
+        state = state.copyWith(
+          activePlanCode: activeCode,
+          autoRenew: data['auto_renew'] as bool? ?? state.autoRenew,
+        );
+      }
+    } catch (_) {
+      // Safe offline fallback: retain default INR tiers.
+    }
   }
 
   void _handleLiveEvent(LiveSyncEvent event) {
@@ -241,11 +293,39 @@ class MembershipNotifier extends Notifier<MembershipState> {
       invoices: [inv, ...state.invoices],
       earnedBadgeCodes: nextBadges,
     );
+
+    unawaited(() async {
+      try {
+        final auth = await getFirebaseAuthOptions();
+        if (auth == null) return;
+        await ref.read(dioProvider).post<dynamic>(
+              '/me/membership/checkout',
+              data: {
+                'plan_code': quote.plan.code,
+                'billing_cycle':
+                    quote.cycle == MembershipBillingCycle.yearly ? 'YEARLY' : 'MONTHLY',
+                if (quote.appliedPromo != null) 'promo_code': quote.appliedPromo,
+              },
+              options: auth,
+            );
+      } catch (_) {
+        // Offline safe fallback.
+      }
+    }());
     return inv;
   }
 
   void disableAutoRenew() {
     state = state.copyWith(autoRenew: false);
+    unawaited(() async {
+      try {
+        final auth = await getFirebaseAuthOptions();
+        if (auth == null) return;
+        await ref.read(dioProvider).post<dynamic>('/me/membership/cancel', options: auth);
+      } catch (_) {
+        // Offline safe fallback.
+      }
+    }());
   }
 }
 

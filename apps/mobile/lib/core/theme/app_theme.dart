@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -29,12 +30,13 @@ abstract final class AppTheme {
   /// (zero mixed pairings) whenever the user picks a Font Style in Settings.
   static String fontFamilyFor(SprintXFontPairing style) {
     return switch (style) {
+      SprintXFontPairing.inter => GoogleFonts.inter().fontFamily ?? 'Inter',
+      SprintXFontPairing.poppins =>
+        GoogleFonts.poppins().fontFamily ?? 'Poppins',
       SprintXFontPairing.jakartaInter =>
         GoogleFonts.plusJakartaSans().fontFamily ?? 'Plus Jakarta Sans',
       SprintXFontPairing.manropeInter =>
         GoogleFonts.manrope().fontFamily ?? 'Manrope',
-      SprintXFontPairing.poppins =>
-        GoogleFonts.poppins().fontFamily ?? 'Poppins',
       // Bundled locally in assets/fonts/Caveat-Regular.ttf so it works 100% offline too!
       SprintXFontPairing.caveatInter => 'Caveat',
     };
@@ -153,7 +155,7 @@ abstract final class AppTheme {
   static ThemeData build(
     SprintXThemePreset preset, {
     required Brightness brightness,
-    SprintXFontPairing fontPairing = SprintXFontPairing.jakartaInter,
+    SprintXFontPairing fontPairing = SprintXFontPairing.inter,
     SprintXFontWeight fontWeight = SprintXFontWeight.regular,
   }) {
     final isDark = brightness == Brightness.dark;
@@ -162,8 +164,8 @@ abstract final class AppTheme {
     final canvas = isDark ? preset.darkCanvas : preset.lightCanvas;
     final surface = isDark ? preset.darkSurface : preset.lightSurface;
     final textPrimary = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final borderColor = isDark ? const Color(0x22FFFFFF) : const Color(0x14000000);
+    final textSecondary = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+    final borderColor = isDark ? const Color(0x1AFFFFFF) : const Color(0x170F172A);
     final font = fontFamilyFor(fontPairing);
     final isCaveat = fontPairing == SprintXFontPairing.caveatInter;
     final isSmallBold = fontWeight == SprintXFontWeight.semiBold;
@@ -179,7 +181,16 @@ abstract final class AppTheme {
         surface: surface,
         brightness: brightness,
       ),
+      // Opaque base canvas eliminates transparent overlapping bleed during route transitions.
+      // Embedded shell tabs (Home/Explore/Create/NC) opt into Colors.transparent inside MainShellScreen.
       scaffoldBackgroundColor: canvas,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        },
+      ),
       textTheme: _buildTextTheme(textPrimary, textSecondary, fontPairing, fontWeight),
       appBarTheme: AppBarTheme(
         centerTitle: false,
@@ -197,8 +208,8 @@ abstract final class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: isDark
-            ? const Color(0xFF0C0C18).withValues(alpha: 0.48)
-            : Colors.white.withValues(alpha: 0.34),
+            ? const Color(0xFF121122).withValues(alpha: 0.62)
+            : Colors.white.withValues(alpha: 0.72),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
@@ -206,15 +217,15 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(
             color: isDark
-                ? Colors.white.withValues(alpha: 0.20)
-                : Colors.white.withValues(alpha: 0.72),
+                ? Colors.white.withValues(alpha: 0.18)
+                : Colors.white.withValues(alpha: 0.94),
             width: 1.0,
           ),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: isDark
-            ? const Color(0xFF101020).withValues(alpha: 0.90)
+            ? const Color(0xFF121122).withValues(alpha: 0.88)
             : Colors.white.withValues(alpha: 0.92),
         elevation: 0,
         shape: RoundedRectangleBorder(
@@ -282,7 +293,10 @@ abstract final class AppTheme {
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: isDark ? const Color(0xFF10101C) : Colors.white,
+        backgroundColor: isDark
+            ? const Color(0xFF121122).withValues(alpha: 0.92)
+            : Colors.white.withValues(alpha: 0.92),
+        surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
         ),
@@ -329,7 +343,7 @@ abstract final class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: primary,
-          foregroundColor: isDark ? Colors.black : Colors.white,
+          foregroundColor: Colors.white,
           elevation: 0,
           minimumSize: const Size(double.infinity, 50),
           shape: RoundedRectangleBorder(

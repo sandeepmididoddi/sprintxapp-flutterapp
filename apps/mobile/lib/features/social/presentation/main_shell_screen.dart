@@ -1,3 +1,4 @@
+import 'package:curved_navigation_bar_pro/curved_navigation_bar_pro.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,9 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/glass_widgets.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../comm/presentation/notifications_screen.dart';
+import '../../events/presentation/my_tickets_screen.dart';
 import '../../mentors/presentation/integrations_screen.dart';
 import '../../mentors/presentation/mentors_screen.dart';
 import '../../mentors/presentation/my_schedule_screen.dart';
+import '../../payments/domain/payment_methods_models.dart';
+import '../../payments/presentation/payment_methods_screen.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../application/social_providers.dart';
 import 'explore_screen.dart';
@@ -72,155 +76,88 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
       const NcScreen(),
     ];
 
-    final bodyContent = IndexedStack(index: _tabIndex, children: pages);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bodyContent = RepaintBoundary(
+      child: MeshGradientBackdrop(
+        child: IndexedStack(index: _tabIndex, children: pages),
+      ),
+    );
 
     return Scaffold(
       key: _scaffoldKey,
+      backgroundColor: SprintXGlassColors.opaqueCanvas(Theme.of(context).brightness),
       extendBody: true,
-      drawerScrimColor: Colors.black.withValues(
-        alpha: Theme.of(context).brightness == Brightness.dark ? 0.36 : 0.16,
-      ),
+      drawerScrimColor: Colors.black.withValues(alpha: isDark ? 0.36 : 0.14),
       endDrawer: _SprintXMenuDrawer(
         onOpenProfile: _openProfileFullScreen,
       ),
-      body: MeshGradientBackdrop(child: bodyContent),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: GlassContainer(
-          margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-          borderRadius: 28,
-          blurSigma: 16,
-          tintColor: Theme.of(context).brightness == Brightness.dark
-              ? const Color(0xFF0E0E18).withValues(alpha: 0.78)
-              : Colors.white.withValues(alpha: 0.84),
-          borderColor: Theme.of(context).brightness == Brightness.dark
-              ? Colors.white.withValues(alpha: 0.14)
-              : Colors.black.withValues(alpha: 0.08),
-          child: SizedBox(
-            height: 66,
-            child: Row(
-              children: [
-                _BottomNavTab(
-                  icon: Icons.home_outlined,
-                  activeIcon: Icons.home_rounded,
-                  label: 'Home',
-                  selected: _tabIndex == 0,
-                  activeColor: primary,
-                  onTap: () => _selectTab(0),
-                ),
-                _BottomNavTab(
-                  icon: Icons.search_rounded,
-                  activeIcon: Icons.search_rounded,
-                  label: 'Explore',
-                  selected: _tabIndex == 1,
-                  activeColor: primary,
-                  onTap: () => _selectTab(1),
-                ),
-                Expanded(
-                  child: Tooltip(
-                    message: 'Create',
-                    child: InkWell(
-                      onTap: () => _selectTab(2),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: primary,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: primary.withValues(alpha: 0.30),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            child: const Icon(Icons.add_rounded, color: Colors.white, size: 24),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Create',
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: _tabIndex == 2 ? FontWeight.w700 : FontWeight.w500,
-                              color: _tabIndex == 2 ? primary : null,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                _BottomNavTab(
-                  icon: Icons.forum_outlined,
-                  activeIcon: Icons.forum_rounded,
-                  label: 'NC',
-                  selected: _tabIndex == 3,
-                  activeColor: primary,
-                  onTap: () => _selectTab(3),
-                ),
-                _BottomNavTab(
-                  icon: Icons.menu_rounded,
-                  activeIcon: Icons.menu_rounded,
-                  label: 'Menu',
-                  selected: false,
-                  activeColor: primary,
-                  onTap: _openMenuDrawer,
-                ),
-              ],
-            ),
-          ),
+      body: bodyContent,
+      bottomNavigationBar: CurvedNavigationBarPro(
+        currentIndex: _tabIndex,
+        onTap: (index) {
+          if (index == 4) {
+            _openMenuDrawer();
+            return;
+          }
+          _selectTab(index);
+        },
+        useSafeArea: true,
+        backgroundColor: isDark ? const Color(0xFF0D0B18) : Colors.white,
+        activeColor: primary,
+        activeIconColor: Colors.white,
+        fabColor: primary,
+        inactiveColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+        barHeight: 74,
+        fabRadius: 24,
+        fabGap: 7,
+        fabSink: 12,
+        notchShoulderRadius: 18,
+        cornerRadius: 22,
+        contentPadding: 10,
+        elevation: 10,
+        shadowColor: Colors.black.withValues(alpha: isDark ? 0.42 : 0.12),
+        animationDuration: const Duration(milliseconds: 260),
+        animationCurve: Curves.easeOutCubic,
+        showLabel: true,
+        inactiveIconSize: 22,
+        activeIconSize: 24,
+        activeTextStyle: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+          color: primary,
         ),
-      ),
-    );
-  }
-}
-
-class _BottomNavTab extends StatelessWidget {
-  const _BottomNavTab({
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
-    required this.selected,
-    required this.activeColor,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final IconData activeIcon;
-  final String label;
-  final bool selected;
-  final Color activeColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55);
-    return Expanded(
-      child: Tooltip(
-        message: label,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(selected ? activeIcon : icon, color: selected ? activeColor : muted, size: 22),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? activeColor : muted,
-                ),
-              ),
-            ],
-          ),
+        inactiveTextStyle: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
         ),
+        items: const [
+          CurvedNavigationItemPro(
+            inactiveWidget: Tooltip(message: 'Home', child: Icon(Icons.home_outlined)),
+            activeWidget: Tooltip(message: 'Home', child: Icon(Icons.home_rounded)),
+            label: 'Home',
+          ),
+          CurvedNavigationItemPro(
+            inactiveWidget: Tooltip(message: 'Explore', child: Icon(Icons.search_rounded)),
+            activeWidget: Tooltip(message: 'Explore', child: Icon(Icons.search_rounded)),
+            label: 'Explore',
+          ),
+          CurvedNavigationItemPro(
+            inactiveWidget: Tooltip(message: 'Create', child: Icon(Icons.add_rounded)),
+            activeWidget: Tooltip(message: 'Create', child: Icon(Icons.add_rounded)),
+            label: 'Create',
+          ),
+          CurvedNavigationItemPro(
+            inactiveWidget: Tooltip(message: 'NC', child: Icon(Icons.forum_outlined)),
+            activeWidget: Tooltip(message: 'NC', child: Icon(Icons.forum_rounded)),
+            label: 'NC',
+          ),
+          CurvedNavigationItemPro(
+            inactiveWidget: Tooltip(message: 'Menu', child: Icon(Icons.menu_rounded)),
+            activeWidget: Tooltip(message: 'Menu', child: Icon(Icons.menu_rounded)),
+            label: 'Menu',
+          ),
+        ],
       ),
     );
   }
@@ -245,23 +182,34 @@ class _SprintXMenuDrawer extends StatelessWidget {
         ? Colors.white.withValues(alpha: 0.14)
         : Colors.black.withValues(alpha: 0.08);
 
-    return Drawer(
-      width: 296,
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      child: SafeArea(
-        child: GlassContainer(
-          margin: const EdgeInsets.fromLTRB(0, 10, 10, 10),
-          borderRadius: 28,
-          blurSigma: 26,
-          boxShadow: const [],
-          tintColor: isDark
-              ? const Color(0xFF0B0B16).withValues(alpha: 0.46)
-              : Colors.white.withValues(alpha: 0.50),
-          borderColor: isDark
-              ? Colors.white.withValues(alpha: 0.36)
-              : Colors.white.withValues(alpha: 0.90),
-          child: Material(
+    return RepaintBoundary(
+      child: Drawer(
+        width: 296,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        child: SafeArea(
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(0, 10, 10, 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(28),
+              color: isDark
+                  ? const Color(0xFF121122).withValues(alpha: 0.94)
+                  : Colors.white.withValues(alpha: 0.95),
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.22)
+                    : Colors.white.withValues(alpha: 0.98),
+                width: 1.1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.36 : 0.10),
+                  blurRadius: 20,
+                  offset: const Offset(-4, 6),
+                ),
+              ],
+            ),
+            child: Material(
             type: MaterialType.transparency,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -292,16 +240,18 @@ class _SprintXMenuDrawer extends StatelessWidget {
                             ),
                       ),
                       const Spacer(),
-                      GlassContainer(
-                        borderRadius: 20,
-                        blurSigma: 16,
-                        boxShadow: const [],
-                        tintColor: isDark
-                            ? Colors.white.withValues(alpha: 0.08)
-                            : Colors.white.withValues(alpha: 0.35),
-                        borderColor: isDark
-                            ? Colors.white.withValues(alpha: 0.26)
-                            : Colors.white.withValues(alpha: 0.80),
+                      Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : const Color(0xFF0F172A).withValues(alpha: 0.05),
+                          border: Border.all(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.18)
+                                : const Color(0xFF0F172A).withValues(alpha: 0.08),
+                          ),
+                        ),
                         child: IconButton(
                           tooltip: 'Close menu',
                           visualDensity: VisualDensity.compact,
@@ -313,7 +263,10 @@ class _SprintXMenuDrawer extends StatelessWidget {
                   ),
                 ),
                 Divider(height: 1, color: dividerColor),
-                const SizedBox(height: 6),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    children: [
                 _DrawerGlassTile(
                   icon: Icons.person_outline_rounded,
                   label: 'My Profile',
@@ -373,6 +326,38 @@ class _SprintXMenuDrawer extends StatelessWidget {
                   },
                 ),
                 _DrawerGlassTile(
+                  icon: Icons.confirmation_number_outlined,
+                  label: 'My Tickets & Passes',
+                  accent: const Color(0xFF10B981),
+                  titleColor: titleColor,
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const MyTicketsScreen()),
+                    );
+                  },
+                ),
+                _DrawerGlassTile(
+                  icon: Icons.credit_card_rounded,
+                  label: 'Payment Methods & Billing',
+                  accent: const Color(0xFF0EA5E9),
+                  titleColor: titleColor,
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const PaymentMethodsScreen(
+                          intent: PaymentIntent(
+                            purpose: PaymentPurpose.manage,
+                            title: 'Payment Methods & Billing',
+                            subtitle: 'RBI CoFT tokenized cards, UPI & country',
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                _DrawerGlassTile(
                   icon: Icons.tune_rounded,
                   label: 'Settings & Themes',
                   accent: primary,
@@ -384,12 +369,14 @@ class _SprintXMenuDrawer extends StatelessWidget {
                     );
                   },
                 ),
-                const Spacer(),
+                    ],
+                  ),
+                ),
                 Divider(height: 1, color: dividerColor),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                   child: Text(
-                    'SprintX Menu · More options coming soon',
+                    'SprintX Global Systems · v0.1.0',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(color: subColor),
                     textAlign: TextAlign.center,
                   ),
@@ -398,6 +385,7 @@ class _SprintXMenuDrawer extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

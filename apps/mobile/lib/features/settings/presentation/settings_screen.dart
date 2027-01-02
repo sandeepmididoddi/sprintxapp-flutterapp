@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,9 +12,11 @@ import '../../../core/theme/theme_controller.dart';
 import '../../../core/widgets/sprintx_cover.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../events/domain/events_models.dart';
 import '../../membership/application/membership_providers.dart';
 import '../../membership/presentation/badges_sheet.dart';
 import '../../membership/presentation/membership_plans_sheet.dart';
+import '../../mentors/domain/mentor_models.dart';
 import '../../payments/domain/payment_methods_models.dart';
 import '../../payments/presentation/payment_methods_screen.dart';
 import '../../social/application/social_providers.dart';
@@ -55,16 +60,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           final notifier = ref.read(appSettingsProvider.notifier);
           final isDark = Theme.of(ctx).brightness == Brightness.dark;
           final primary = Theme.of(ctx).colorScheme.primary;
-          return Container(
+          return GlassContainer(
             margin: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+            borderRadius: 28,
+            blurSigma: 26,
+            boxShadow: const [],
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
-              color: isDark ? const Color(0xFF10101D) : Colors.white,
-              border: Border.all(
-                color: isDark ? Colors.white.withValues(alpha: 0.14) : const Color(0xFFE2E8F0),
-              ),
-            ),
+            tintColor: isDark
+                ? const Color(0xFF121122).withValues(alpha: 0.90)
+                : Colors.white.withValues(alpha: 0.92),
+            borderColor: isDark
+                ? Colors.white.withValues(alpha: 0.18)
+                : Colors.white.withValues(alpha: 0.96),
             child: SafeArea(
               top: false,
               child: SingleChildScrollView(
@@ -90,53 +97,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const SizedBox(height: 14),
                     const Text('Theme Mode', style: TextStyle(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: SegmentedButton<ThemeMode>(
-                        segments: const [
-                          ButtonSegment(
-                            value: ThemeMode.system,
-                            icon: Icon(Icons.devices_rounded, size: 16),
-                            label: Text('System'),
-                          ),
-                          ButtonSegment(
-                            value: ThemeMode.light,
-                            icon: Icon(Icons.light_mode_outlined, size: 16),
-                            label: Text('Light'),
-                          ),
-                          ButtonSegment(
-                            value: ThemeMode.dark,
-                            icon: Icon(Icons.dark_mode_outlined, size: 16),
-                            label: Text('Dark'),
-                          ),
-                        ],
-                        selected: {settings.themeMode},
-                        onSelectionChanged: (sel) => notifier.setThemeMode(sel.first),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    const Text('Color Preset', style: TextStyle(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 10),
+                    // Sleek 3-card Radio Selector (zero text wrapping, crisp active ring!)
                     Row(
-                      children: SprintXThemePreset.values.map((preset) {
-                        final selected = settings.preset == preset;
-                        return Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: _ThemePresetCard(
-                              preset: preset,
-                              selected: selected,
-                              onTap: () => notifier.setPreset(preset),
+                      children: [
+                        for (final opt in const [
+                          (mode: ThemeMode.system, label: 'System', icon: Icons.devices_rounded),
+                          (mode: ThemeMode.light, label: 'Light', icon: Icons.light_mode_rounded),
+                          (mode: ThemeMode.dark, label: 'Dark', icon: Icons.dark_mode_rounded),
+                        ]) ...[
+                          if (opt.mode != ThemeMode.system) const SizedBox(width: 8),
+                          Expanded(
+                            child: _ThemeModeRadioCard(
+                              label: opt.label,
+                              icon: opt.icon,
+                              selected: settings.themeMode == opt.mode,
+                              primary: primary,
+                              isDark: isDark,
+                              onTap: () => notifier.setThemeMode(opt.mode),
                             ),
                           ),
-                        );
-                      }).toList(),
+                        ],
+                      ],
                     ),
+                    // PARKED: Old Color Presets (Emerald / Aurora) & extra fonts
+                    // (Jakarta / Manrope / Caveat) stay parked to enforce unified Pure Liquid
+                    // Glass + crisp Inter / Poppins typography.
                     const SizedBox(height: 18),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Font Style', style: TextStyle(fontWeight: FontWeight.w700)),
+                        const Text('Typography', style: TextStyle(fontWeight: FontWeight.w700)),
                         Text(
                           'Single font · Live',
                           style: TextStyle(
@@ -147,31 +137,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: SprintXFontPairing.values.map((pairing) {
-                        final active = settings.fontPairing == pairing;
-                        final fam = AppTheme.fontFamilyFor(pairing);
-                        final chipWeight = settings.fontWeight == SprintXFontWeight.semiBold
-                            ? FontWeight.w700
-                            : FontWeight.w500;
-                        return ChoiceChip(
-                          label: Text(
-                            pairing.label,
-                            style: TextStyle(
-                              fontFamily: fam,
-                              fontSize: pairing == SprintXFontPairing.caveatInter ? 14.5 : 12.5,
-                              fontWeight: chipWeight,
+                    Row(
+                      children: [
+                        for (final pairing in const [
+                          SprintXFontPairing.inter,
+                          SprintXFontPairing.poppins,
+                        ]) ...[
+                          if (pairing != SprintXFontPairing.inter) const SizedBox(width: 10),
+                          Expanded(
+                            child: _FontChoiceRadioChip(
+                              label: pairing.label,
+                              fontFamily: AppTheme.fontFamilyFor(pairing),
+                              selected: settings.fontPairing == pairing,
+                              primary: primary,
+                              isDark: isDark,
+                              onTap: () => notifier.setFontPairing(pairing),
                             ),
                           ),
-                          selected: active,
-                          showCheckmark: false,
-                          selectedColor: primary,
-                          labelStyle: TextStyle(color: active ? Colors.white : null),
-                          onSelected: (_) => notifier.setFontPairing(pairing),
-                        );
-                      }).toList(),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 14),
                     const Text('Font Weight', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -220,6 +204,126 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  void _openDataExportSheet(BuildContext context) {
+    final draft = ref.read(onboardingDraftProvider);
+    final mem = ref.read(membershipProvider);
+    final events = ref.read(eventsProvider);
+    final mentors = ref.read(mentorsProvider);
+    final pay = ref.read(paymentMethodsProvider);
+
+    final payload = const JsonEncoder.withIndent('  ').convert({
+      'exported_at': DateTime.now().toIso8601String(),
+      'profile': {
+        'name': '${draft.firstName} ${draft.lastName}'.trim(),
+        'username': draft.username,
+        'email': draft.email,
+        'role': draft.primaryPersona ?? 'Entrepreneur',
+      },
+      'membership': {
+        'plan': mem.activePlanCode,
+        'cycle': mem.activeCycle.name,
+        'auto_renew': mem.autoRenew,
+        'invoices_count': mem.invoices.length,
+      },
+      'event_tickets': events.tickets
+          .map((t) => {
+                'ticket_code': t.ticketCode,
+                'kind': t.bookingKind,
+                'title': t.eventTitle,
+                'qty': t.qty,
+                'total_inr': t.totalPaidInr,
+                'status': t.status,
+              })
+          .toList(),
+      'mentor_bookings': mentors.bookings
+          .map((b) => {
+                'id': b.id,
+                'mentor': b.mentorName,
+                'topic': b.topic,
+                'amount_inr': b.amountInr,
+                'status': b.statusLabel,
+              })
+          .toList(),
+      'billing': {
+        'country': pay.billing.countryName,
+        'currency': pay.billing.currencyCode,
+        // Strictly tokenized metadata ONLY — zero raw PAN/CVV!
+        'saved_tokens': pay.savedCards
+            .map((c) => {
+                  'network': c.networkBrand,
+                  'masked': c.maskedIdentifier,
+                  'default': c.isDefault,
+                })
+            .toList(),
+      },
+    });
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+        child: GlassContainer(
+          borderRadius: 28,
+          blurSigma: 26,
+          boxShadow: const [],
+          padding: const EdgeInsets.all(18),
+          tintColor: isDark
+              ? const Color(0xFF0B0B16).withValues(alpha: 0.78)
+              : Colors.white.withValues(alpha: 0.90),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Export My Data (JSON)',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Includes profile, plan, tickets, bookings & masked tokens only (zero PAN/CVV).',
+                  style: TextStyle(fontSize: 11.5, color: Colors.grey),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  height: 220,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.black38 : const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: SingleChildScrollView(
+                    child: SelectableText(
+                      payload,
+                      style: const TextStyle(fontFamily: 'monospace', fontSize: 10.5),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: payload));
+                      Navigator.of(ctx).pop();
+                      showSprintXSnack(context, 'Data export JSON copied to clipboard!');
+                    },
+                    icon: const Icon(Icons.copy_rounded, size: 18),
+                    label: const Text('Copy JSON Export'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _toggleBiometric(bool next) async {
     final notifier = ref.read(appSettingsProvider.notifier);
     if (next) {
@@ -244,13 +348,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final cover = resolveSprintXCover(draft.coverKey);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
-    final bg = isDark ? const Color(0xFF0A0A12) : const Color(0xFFF3F4F8);
-    final cardBg = isDark ? const Color(0xFF151524) : Colors.white;
+    final cardBg = isDark
+        ? const Color(0xFF121122).withValues(alpha: 0.62)
+        : Colors.white.withValues(alpha: 0.72);
     final iconColor = isDark ? Colors.white : const Color(0xFF1E293B);
 
     final themeLabel = switch (settings.themeMode) {
-      ThemeMode.light => 'Light',
-      ThemeMode.dark => 'Dark',
+      ThemeMode.light => 'Light Glass',
+      ThemeMode.dark => 'Dark Glass',
       ThemeMode.system => 'System',
     };
 
@@ -399,12 +504,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           value: settings.mentionsReplies,
           onChanged: notifier.toggleMentions,
         ),
-      if (_matches('Export My Data', 'download backup'))
+      if (_matches('Export My Data', 'download backup json'))
         _SettingsTile(
           icon: Icons.download_outlined,
           iconColor: iconColor,
           title: 'Export My Data',
-          onTap: () => showSprintXSnack(context, 'Data export workflow connects in Phase 8.'),
+          trailingText: 'JSON',
+          onTap: () => _openDataExportSheet(context),
         ),
       if (_matches('Delete Account', 'remove danger'))
         _SettingsTile(
@@ -499,8 +605,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ];
 
     return Scaffold(
-      backgroundColor: bg,
-      body: CustomScrollView(
+      backgroundColor: SprintXGlassColors.opaqueCanvas(Theme.of(context).brightness),
+      body: MeshGradientBackdrop(
+        child: CustomScrollView(
         slivers: [
           // Atmospheric header matching active cover theme (Reference 1 style!)
           SliverToBoxAdapter(
@@ -519,8 +626,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         end: Alignment.bottomCenter,
                         colors: [
                           Colors.transparent,
-                          bg.withValues(alpha: 0.72),
-                          bg,
+                          (isDark ? const Color(0xFF090814) : const Color(0xFFF3ECFF))
+                              .withValues(alpha: 0.36),
+                          (isDark ? const Color(0xFF090814) : const Color(0xFFF3ECFF))
+                              .withValues(alpha: 0.68),
                         ],
                       ),
                     ),
@@ -689,6 +798,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ],
       ),
+      ),
     );
   }
 }
@@ -815,6 +925,7 @@ class _SettingsSwitchTile extends StatelessWidget {
   }
 }
 
+// ignore: unused_element — parked alongside the Color Preset UI in _openAppearanceSheet
 class _ThemePresetCard extends StatelessWidget {
   const _ThemePresetCard({
     required this.preset,
@@ -875,6 +986,198 @@ class _ThemePresetCard extends StatelessWidget {
               style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Sleek Liquid Glass Radio Card for Theme Mode (`System` | `Light` | `Dark`).
+class _ThemeModeRadioCard extends StatelessWidget {
+  const _ThemeModeRadioCard({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.primary,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final Color primary;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = selected
+        ? (isDark ? Colors.white : const Color(0xFF0F172A))
+        : (isDark ? Colors.white70 : const Color(0xFF475569));
+    final fill = selected
+        ? primary.withValues(alpha: isDark ? 0.24 : 0.12)
+        : (isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : const Color(0xFF0F172A).withValues(alpha: 0.035));
+    final border = selected
+        ? primary
+        : (isDark
+            ? Colors.white.withValues(alpha: 0.14)
+            : const Color(0xFF0F172A).withValues(alpha: 0.10));
+
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: border, width: selected ? 1.5 : 1.0),
+          ),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Icon(icon, size: 17, color: selected ? primary : textColor),
+                  // Crisp Radio Ring Indicator
+                  Container(
+                    width: 17,
+                    height: 17,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: selected ? primary : textColor.withValues(alpha: 0.45),
+                        width: selected ? 1.8 : 1.4,
+                      ),
+                    ),
+                    child: selected
+                        ? Center(
+                            child: Container(
+                              width: 8.5,
+                              height: 8.5,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: primary,
+                              ),
+                            ),
+                          )
+                        : null,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    color: textColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Crisp Radio Choice Pill for Single-Font switcher (`Inter` | `Poppins`).
+class _FontChoiceRadioChip extends StatelessWidget {
+  const _FontChoiceRadioChip({
+    required this.label,
+    required this.fontFamily,
+    required this.selected,
+    required this.primary,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  final String label;
+  final String fontFamily;
+  final bool selected;
+  final Color primary;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = selected
+        ? (isDark ? Colors.white : const Color(0xFF0F172A))
+        : (isDark ? Colors.white70 : const Color(0xFF475569));
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: selected
+                ? primary.withValues(alpha: isDark ? 0.24 : 0.12)
+                : (isDark
+                    ? Colors.white.withValues(alpha: 0.05)
+                    : const Color(0xFF0F172A).withValues(alpha: 0.035)),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected
+                  ? primary
+                  : (isDark
+                      ? Colors.white.withValues(alpha: 0.14)
+                      : const Color(0xFF0F172A).withValues(alpha: 0.10)),
+              width: selected ? 1.5 : 1.0,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 16,
+                height: 16,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? primary : textColor.withValues(alpha: 0.45),
+                    width: 1.6,
+                  ),
+                ),
+                child: selected
+                    ? Center(
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: primary),
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: fontFamily,
+                    fontSize: 13.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: textColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

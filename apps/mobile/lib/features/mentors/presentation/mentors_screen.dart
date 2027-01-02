@@ -635,7 +635,7 @@ class _MentorsScreenState extends ConsumerState<MentorsScreen> {
         .toLowerCase();
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: SprintXGlassColors.opaqueCanvas(Theme.of(context).brightness),
       body: MeshGradientBackdrop(
         child: SafeArea(
           child: CustomScrollView(

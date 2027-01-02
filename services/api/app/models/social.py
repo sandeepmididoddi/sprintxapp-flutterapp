@@ -11,6 +11,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -33,6 +34,7 @@ class SprintStage(enum.StrEnum):
 class ReactionKind(enum.StrEnum):
     LIKE = "LIKE"
     BOOKMARK = "BOOKMARK"
+    REPOST = "REPOST"
 
 
 class ConnectionStatus(enum.StrEnum):
@@ -119,6 +121,9 @@ class MediaAsset(Base):
 
 class Post(Base):
     __tablename__ = "posts"
+    __table_args__ = (
+        Index("ix_posts_created_at_id", "created_at", "id"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     author_user_id: Mapped[uuid.UUID] = mapped_column(

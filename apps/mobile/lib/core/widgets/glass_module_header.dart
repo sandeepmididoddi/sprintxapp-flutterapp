@@ -33,6 +33,7 @@ class GlassModuleHeader extends StatefulWidget {
     required this.searchHint,
     required this.onQueryChanged,
     this.trailingAction,
+    this.showBackButton = true,
   });
 
   final String title;
@@ -43,6 +44,7 @@ class GlassModuleHeader extends StatefulWidget {
   final String searchHint;
   final ValueChanged<String> onQueryChanged;
   final Widget? trailingAction;
+  final bool showBackButton;
 
   @override
   State<GlassModuleHeader> createState() => _GlassModuleHeaderState();
@@ -94,23 +96,25 @@ class _GlassModuleHeaderState extends State<GlassModuleHeader> {
         children: [
           Row(
             children: [
-              GlassContainer(
-                borderRadius: 22,
-                blurSigma: 22,
-                boxShadow: const [],
-                tintColor: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.white.withValues(alpha: 0.34),
-                borderColor: isDark
-                    ? Colors.white.withValues(alpha: 0.30)
-                    : Colors.white.withValues(alpha: 0.85),
-                child: SizedBox(
-                  width: 42,
-                  height: 42,
-                  child: BackButton(color: primaryText),
+              if (widget.showBackButton) ...[
+                GlassContainer(
+                  borderRadius: 22,
+                  blurSigma: 22,
+                  boxShadow: const [],
+                  tintColor: isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.white.withValues(alpha: 0.34),
+                  borderColor: isDark
+                      ? Colors.white.withValues(alpha: 0.30)
+                      : Colors.white.withValues(alpha: 0.85),
+                  child: SizedBox(
+                    width: 42,
+                    height: 42,
+                    child: BackButton(color: primaryText),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
+                const SizedBox(width: 12),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

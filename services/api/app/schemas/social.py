@@ -76,10 +76,30 @@ class PostResponse(BaseModel):
     likes_count: int = 0
     bookmarks_count: int = 0
     comments_count: int = 0
+    reposts_count: int = 0
     liked_by_me: bool = False
     bookmarked_by_me: bool = False
+    reposted_by_me: bool = False
+    from_connection: bool = False
     created_at: datetime
     updated_at: datetime
+
+
+class FeedPageResponse(BaseModel):
+    """Cursor-paginated response for Threads/X-style infinite feeds."""
+
+    items: list[PostResponse]
+    next_cursor: str | None = None
+    has_more: bool = False
+
+
+class DirectoryPageResponse(BaseModel):
+    """Cursor-paginated response for the 3-tier Connections directory."""
+
+    tier: str
+    items: list[PublicProfileResponse]
+    next_cursor: str | None = None
+    has_more: bool = False
 
 
 class ReactionToggleRequest(BaseModel):

@@ -78,7 +78,7 @@ class _MyScheduleScreenState extends ConsumerState<MyScheduleScreen> {
     final firstWeekdayOffset = DateTime(_visibleMonth.year, _visibleMonth.month, 1).weekday - 1;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: SprintXGlassColors.opaqueCanvas(Theme.of(context).brightness),
       body: MeshGradientBackdrop(
         child: SafeArea(
           child: Column(

@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/glass_widgets.dart';
 import '../../auth/application/auth_providers.dart';
 import '../application/social_providers.dart';
 import 'user_profile_sheet.dart';
+import 'widgets/in_app_media_viewer.dart';
 import '../../../core/widgets/sprintx_alert_toast.dart';
 
 /// Screen ID: `SOC-MOB-002` — Article Detail with interactive likes, bookmarks, share & comments.
@@ -46,8 +47,17 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
     final comments = state.commentsByArticle[article.id] ?? const [];
     final notifier = ref.read(socialFeedProvider.notifier);
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
+    final titleColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final bodyColor = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
+    final subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final dividerColor = isDark
+        ? Colors.white.withValues(alpha: 0.10)
+        : const Color(0xFF0F172A).withValues(alpha: 0.08);
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: SprintXGlassColors.opaqueCanvas(Theme.of(context).brightness),
       appBar: AppBar(
         title: Text(article.category),
         actions: [
@@ -59,7 +69,7 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
             },
             icon: Icon(
               article.bookmarkedByMe ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-              color: article.bookmarkedByMe ? AppColors.primaryBlue : null,
+              color: article.bookmarkedByMe ? primary : null,
             ),
           ),
           IconButton(
@@ -71,8 +81,9 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
+      body: MeshGradientBackdrop(
+        child: Column(
+          children: [
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -93,7 +104,7 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                       child: Row(
                         children: [
                           CircleAvatar(
-                            backgroundColor: AppColors.textPrimary,
+                            backgroundColor: primary,
                             child: Text(
                               article.authorName.substring(0, 1).toUpperCase(),
                               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
@@ -106,11 +117,11 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                               children: [
                                 Text(
                                   article.authorName,
-                                  style: const TextStyle(fontWeight: FontWeight.w700),
+                                  style: TextStyle(fontWeight: FontWeight.w700, color: titleColor),
                                 ),
                                 Text(
                                   article.authorRole,
-                                  style: Theme.of(context).textTheme.bodySmall,
+                                  style: TextStyle(fontSize: 12, color: subColor),
                                 ),
                               ],
                             ),
@@ -125,34 +136,120 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                                   ? Icons.favorite_rounded
                                   : Icons.favorite_border_rounded,
                               color: article.likedByMe
-                                  ? const Color(0xFFEF4444)
-                                  : AppColors.textSecondary,
+                                  ? const Color(0xFFEC4899)
+                                  : subColor,
                             ),
-                            label: Text('${article.likesCount}'),
+                            label: Text(
+                              '${article.likesCount}',
+                              style: TextStyle(color: titleColor, fontWeight: FontWeight.w700),
+                            ),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  const Divider(height: 24),
-                  Text(
-                    article.body,
-                    style: const TextStyle(
-                      fontSize: 15.5,
-                      height: 1.65,
-                      color: AppColors.textPrimary,
+                  Divider(height: 24, color: dividerColor),
+                  if (article.body.trim().isNotEmpty)
+                    Text(
+                      article.body,
+                      style: TextStyle(
+                        fontSize: 15.0,
+                        height: 1.65,
+                        color: bodyColor,
+                      ),
                     ),
-                  ),
+                  if (article.mediaImages.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    SprintXMediaCarousel(
+                      images: article.mediaImages,
+                      height: 264,
+                      borderRadius: 20,
+                    ),
+                  ],
+                  if (article.videoDemo != null) ...[
+                    const SizedBox(height: 14),
+                    SprintXInlineVideoPlayer(
+                      video: article.videoDemo!,
+                      maxHeight: 420,
+                      borderRadius: 20,
+                      autoPlay: true,
+                      initialMuted: false,
+                      isForegroundDetail: true,
+                    ),
+                  ],
+                  if (article.documentAttachment != null) ...[
+                    const SizedBox(height: 14),
+                    GestureDetector(
+                      onTap: () => openInAppFilePreview(context, article.documentAttachment!),
+                      child: GlassContainer(
+                        borderRadius: 18,
+                        blurSigma: 20,
+                        boxShadow: const [],
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEF4444).withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                article.documentAttachment!.extension.toUpperCase(),
+                                style: const TextStyle(
+                                  color: Color(0xFFEF4444),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    article.documentAttachment!.fileName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: titleColor,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${article.documentAttachment!.sizeLabel} · Tap to preview in app',
+                                    style: TextStyle(fontSize: 11.5, color: subColor),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              'Open',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 28),
                   Text(
                     'Replies (${comments.length})',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: titleColor),
                   ),
                   const SizedBox(height: 10),
                   if (comments.isEmpty)
-                    const Text(
+                    Text(
                       'No replies yet — start the conversation!',
-                      style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                      style: TextStyle(color: subColor, fontSize: 13),
                     )
                   else
                     ...comments.map(
@@ -161,10 +258,17 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.surfaceSubtle,
-                          borderRadius: BorderRadius.circular(12),
+                          color: isDark
+                              ? const Color(0xFF121122).withValues(alpha: 0.62)
+                              : Colors.white.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.16)
+                                : Colors.white.withValues(alpha: 0.90),
+                          ),
                         ),
-                        child: Text(c, style: const TextStyle(fontSize: 13.5)),
+                        child: Text(c, style: TextStyle(fontSize: 13.5, color: titleColor)),
                       ),
                     ),
                 ],
@@ -175,9 +279,11 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
             top: false,
             child: Container(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: AppColors.hairline)),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF0E0D1C).withValues(alpha: 0.86)
+                    : Colors.white.withValues(alpha: 0.86),
+                border: Border(top: BorderSide(color: dividerColor)),
               ),
               child: Row(
                 children: [
@@ -193,7 +299,7 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                   ),
                   const SizedBox(width: 8),
                   IconButton.filled(
-                    style: IconButton.styleFrom(backgroundColor: AppColors.textPrimary),
+                    style: IconButton.styleFrom(backgroundColor: primary),
                     onPressed: _addComment,
                     icon: const Icon(Icons.arrow_upward_rounded, color: Colors.white),
                   ),
@@ -202,6 +308,7 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

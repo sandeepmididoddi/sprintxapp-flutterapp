@@ -647,11 +647,15 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                               foregroundColor: Colors.white,
                               minimumSize: const Size(120, 48),
                             ),
-                            onPressed: ev.availableSeats > 0 ? () => _handleProceed(ev) : null,
+                            onPressed: ev.canBook ? () => _handleProceed(ev) : null,
                             child: Text(
-                              ev.availableSeats == 0
-                                  ? 'Sold Out'
-                                  : (ev.isFree ? 'RESERVE FREE PASS →' : 'BUY TICKET →'),
+                              ev.isCancelled
+                                  ? 'Event Cancelled'
+                                  : (ev.isClosed
+                                      ? 'Bookings Closed'
+                                      : (ev.availableSeats == 0
+                                          ? 'Sold Out'
+                                          : (ev.isFree ? 'RESERVE FREE PASS →' : 'BUY TICKET →'))),
                               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
                             ),
                           ),

@@ -199,9 +199,14 @@ class _TicketConfirmationScreenState
     final kindLabel = isCohort ? 'COHORT PASS' : 'EVENT PASS';
     final isValid = liveTicket.status == 'VALID';
     final isCheckedIn = liveTicket.status == 'CHECKED_IN';
+    final isRefund = liveTicket.status == 'REFUND_50' ||
+        liveTicket.status == 'REFUND_100' ||
+        liveTicket.status == 'REFUNDED';
     final statusColor = isValid
         ? const Color(0xFF10B981)
-        : (isCheckedIn ? const Color(0xFF0284C7) : const Color(0xFFDC2626));
+        : (isCheckedIn
+            ? const Color(0xFF0284C7)
+            : (isRefund ? const Color(0xFFF59E0B) : const Color(0xFFDC2626)));
 
     final invNo = liveTicket.invoiceNumber.isNotEmpty
         ? liveTicket.invoiceNumber
@@ -349,7 +354,7 @@ class _TicketConfirmationScreenState
                                     ),
                                   ),
                                   child: QrImageView(
-                                    data: liveTicket.ticketCode,
+                                    data: liveTicket.qrPayload,
                                     version: QrVersions.auto,
                                     size: 184,
                                     backgroundColor: Colors.white,

@@ -11,7 +11,9 @@ from app.schemas.social import (
     ConnectionRequestCreate,
     ConnectionRespondRequest,
     ConnectionResponse,
+    DirectoryPageResponse,
     ExploreResponse,
+    FeedPageResponse,
     FollowResponse,
     MediaUploadRequest,
     MediaUploadResponse,
@@ -27,6 +29,7 @@ from app.schemas.social import (
     StartupCreateRequest,
     StartupResponse,
 )
+from app.services.live_hub import live_hub
 from app.services.social import SocialService
 
 router = APIRouter(tags=["social"])
@@ -57,7 +60,9 @@ async def unfollow_user(
 async def request_connection(
     payload: ConnectionRequestCreate, actor: CurrentUserDep, session: DbSessionDep
 ) -> ConnectionResponse:
-    return await SocialService(session).request_connection(actor, payload.target_user_id)
+    res = await SocialService(session).request_connection(actor, payload.target_user_id)
+    await live_hub.broadcast("connection.updated", res.model_dump(mode="json"))
+    return res
 
 
 @router.post("/connections/{connection_id}/respond", response_model=ConnectionResponse)
@@ -67,7 +72,38 @@ async def respond_connection(
     actor: CurrentUserDep,
     session: DbSessionDep,
 ) -> ConnectionResponse:
-    return await SocialService(session).respond_connection(actor, connection_id, payload.status)
+    res = await SocialService(session).respond_connection(actor, connection_id, payload.status)
+    await live_hub.broadcast("connection.updated", res.model_dump(mode="json"))
+    return res
+
+
+@router.delete("/connections/{target_user_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_connection(
+    target_user_id: uuid.UUID, actor: CurrentUserDep, session: DbSessionDep
+) -> Response:
+    await SocialService(session).remove_connection(actor, target_user_id)
+    await live_hub.broadcast(
+        "connection.updated",
+        {
+            "requester_user_id": str(actor.id),
+            "addressee_user_id": str(target_user_id),
+            "status": "REMOVED",
+        },
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/connections/directory", response_model=DirectoryPageResponse)
+async def connections_directory(
+    viewer: CurrentUserDep,
+    session: DbSessionDep,
+    tier: str = Query(default="suggested", pattern="^(suggested|recommended|connected)$"),
+    limit: int = Query(default=15, ge=1, le=50),
+    cursor: str | None = None,
+) -> DirectoryPageResponse:
+    return await SocialService(session).list_connections_directory(
+        viewer.id, tier=tier, limit=limit, cursor=cursor
+    )
 
 
 @router.get("/explore", response_model=ExploreResponse)
@@ -88,7 +124,9 @@ async def search(
 async def create_post(
     payload: PostCreateRequest, author: CurrentUserDep, session: DbSessionDep
 ) -> PostResponse:
-    return await SocialService(session).create_post(author, payload)
+    created = await SocialService(session).create_post(author, payload)
+    await live_hub.broadcast("post.created", created.model_dump(mode="json"))
+    return created
 
 
 @router.get("/posts", response_model=list[PostResponse])
@@ -103,6 +141,21 @@ async def list_posts(
 ) -> list[PostResponse]:
     return await SocialService(session).list_posts(
         viewer.id, category=category, tab=tab, q=q, limit=limit, offset=offset
+    )
+
+
+@router.get("/posts/feed", response_model=FeedPageResponse)
+async def list_posts_feed(
+    viewer: CurrentUserDep,
+    session: DbSessionDep,
+    category: str | None = None,
+    tab: str = Query(default="trending", pattern="^(trending|connections)$"),
+    q: str | None = None,
+    limit: int = Query(default=15, ge=1, le=50),
+    cursor: str | None = None,
+) -> FeedPageResponse:
+    return await SocialService(session).list_posts_feed(
+        viewer.id, category=category, tab=tab, q=q, limit=limit, cursor=cursor
     )
 
 
@@ -128,7 +181,16 @@ async def toggle_reaction(
     user: CurrentUserDep,
     session: DbSessionDep,
 ) -> ReactionToggleResponse:
-    return await SocialService(session).toggle_reaction(post_id, user, payload.kind)
+    res = await SocialService(session).toggle_reaction(post_id, user, payload.kind)
+    ws_payload: dict[str, object] = {
+        "post_id": str(post_id),
+        "kind": res.kind.value,
+        "count": res.count,
+    }
+    if res.kind.value == "LIKE":
+        ws_payload["likes_count"] = res.count
+    await live_hub.broadcast("post.reaction.updated", ws_payload)
+    return res
 
 
 @router.post(
@@ -142,7 +204,12 @@ async def add_comment(
     author: CurrentUserDep,
     session: DbSessionDep,
 ) -> CommentResponse:
-    return await SocialService(session).add_comment(post_id, author, payload)
+    res = await SocialService(session).add_comment(post_id, author, payload)
+    await live_hub.broadcast(
+        "post.comment.created",
+        {"post_id": str(post_id), "comment": res.model_dump(mode="json")},
+    )
+    return res
 
 
 @router.get("/posts/{post_id}/comments", response_model=list[CommentResponse])

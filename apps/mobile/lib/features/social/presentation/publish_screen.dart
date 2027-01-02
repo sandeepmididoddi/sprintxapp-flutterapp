@@ -10,6 +10,7 @@ import '../../../core/theme/theme_controller.dart';
 import '../../auth/application/auth_providers.dart';
 import '../application/social_providers.dart';
 import '../domain/social_models.dart';
+import 'widgets/in_app_media_viewer.dart';
 import '../../../core/widgets/sprintx_alert_toast.dart';
 
 /// Screen ID: `SOC-MOB-004` — Modern Threads-inspired Publish Composer & Infinite Feed.
@@ -107,10 +108,12 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
         _pickedVideo = ThreadVideoMedia(
           fileName: file.name,
           durationSeconds: 30,
-          title: '${file.name} (trimmed/capped to 30s)',
+          title: file.name,
+          localPath: file.path,
+          contentUri: file.uri.toString(),
         );
       });
-      showSprintXSnack(context, 'Video "${file.name}" attached (30s max playback limit applied).');
+      showSprintXSnack(context, 'Video attached — real autoplay preview ready!');
     } on Exception {
       if (!mounted) return;
       showSprintXSnack(context, 'Could not open video picker on this device.');
@@ -127,12 +130,21 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
       final file = files.first;
       final ext = (file.extension ?? 'DOC').toUpperCase();
       final sizeBytes = await file.length() ?? 0;
+      Uint8List? docBytes;
+      if (sizeBytes > 0 && sizeBytes <= 12 * 1024 * 1024) {
+        try {
+          docBytes = await file.readAsBytes();
+        } catch (_) {
+          docBytes = null;
+        }
+      }
       if (!mounted) return;
       setState(() {
         _pickedDoc = ThreadDocMedia(
           fileName: file.name,
           sizeLabel: _formatSize(sizeBytes),
           extension: ext,
+          bytes: docBytes,
         );
       });
     } on Exception {
@@ -849,151 +861,19 @@ class _ThreadImageCarouselState extends State<_ThreadImageCarousel> {
   }
 }
 
-class _ThreadVideoPlayerCard extends StatefulWidget {
+class _ThreadVideoPlayerCard extends StatelessWidget {
   const _ThreadVideoPlayerCard({required this.video});
 
   final ThreadVideoMedia video;
 
   @override
-  State<_ThreadVideoPlayerCard> createState() => _ThreadVideoPlayerCardState();
-}
-
-class _ThreadVideoPlayerCardState extends State<_ThreadVideoPlayerCard> {
-  bool _playing = false;
-  int _elapsed = 0;
-  Timer? _timer;
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  void _togglePlay() {
-    if (_playing) {
-      _timer?.cancel();
-      setState(() => _playing = false);
-      return;
-    }
-    setState(() => _playing = true);
-    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) {
-        t.cancel();
-        return;
-      }
-      setState(() {
-        if (_elapsed + 1 >= widget.video.durationSeconds) {
-          _elapsed = 0;
-          _playing = false;
-          t.cancel();
-        } else {
-          _elapsed += 1;
-        }
-      });
-    });
-  }
-
-  String _fmt(int sec) => '0:${sec.toString().padLeft(2, '0')}';
-
-  @override
   Widget build(BuildContext context) {
-    final progress =
-        widget.video.durationSeconds == 0 ? 0.0 : _elapsed / widget.video.durationSeconds;
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0A0A14), Color(0xFF1F1246)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              InkWell(
-                onTap: _togglePlay,
-                borderRadius: BorderRadius.circular(24),
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: SprintXGlassColors.sprintXPurple,
-                    boxShadow: [
-                      BoxShadow(
-                        color: SprintXGlassColors.sprintXPurple.withValues(alpha: 0.45),
-                        blurRadius: 12,
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                    color: Colors.white,
-                    size: 26,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.video.title ?? widget.video.fileName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13.5,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${_fmt(_elapsed)} / ${_fmt(widget.video.durationSeconds)} · ${widget.video.fileName}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white70, fontSize: 11.5),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: SprintXGlassColors.magenta.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: SprintXGlassColors.magenta.withValues(alpha: 0.55)),
-                ),
-                child: const Text(
-                  '30s MAX',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 5,
-              backgroundColor: Colors.white.withValues(alpha: 0.16),
-              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFC084FC)),
-            ),
-          ),
-        ],
-      ),
+    return SprintXInlineVideoPlayer(
+      video: video,
+      maxHeight: 290,
+      borderRadius: 16,
+      autoPlay: true,
+      initialMuted: true,
     );
   }
 }

@@ -61,7 +61,7 @@ abstract final class SprintXPolicies {
           color: Color(0xFF0EA5E9),
           title: 'Refund & Fee Rules (INR)',
           description:
-              'Mentor sessions & paid events cancelled >24h ahead qualify for full refund. Top mentors carry 15% platform fee; standard 10%.',
+              'Events (BookMyShow policy): user cancel >24h ahead = 50% base refund (excl. GST); ≤24h = no refund; host cancel = 100% refund. Top mentors carry 15% fee; standard 10%.',
         ),
         GlassRuleItem(
           icon: Icons.handshake_outlined,
@@ -156,7 +156,8 @@ abstract final class SprintXPolicies {
           icon: Icons.replay_rounded,
           color: Color(0xFF0EA5E9),
           title: '24-Hour Refund Rule',
-          description: 'Paid cancellations >24h before start qualify for full refund; free RSVPs anytime.',
+          description:
+              'User cancel >24h before start: 50% of base ticket price (excl. GST). ≤24h: no refund. Host cancel: 100% refund. Slots release immediately.',
         ),
         GlassRuleItem(
           icon: Icons.diversity_3_outlined,

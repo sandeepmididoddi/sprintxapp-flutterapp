@@ -77,56 +77,27 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Home screen 3-slide themed carousel + Startup Jobs at bottom
-    expect(find.text('Inspire'), findsOneWidget);
-    expect(find.text('Innovate'), findsOneWidget);
-    expect(find.text('Initiate'), findsOneWidget);
-    expect(find.text('Impact'), findsOneWidget);
+    // Redesigned Home: Greeting + 2x2 Glass Bento + Live Trending Articles | Connections
+    expect(find.text('Mentors'), findsOneWidget);
+    expect(find.text('Investors'), findsOneWidget);
+    expect(find.text('Events'), findsOneWidget);
+    expect(find.text('Hubs'), findsOneWidget);
+    expect(find.text('Trending Articles'), findsOneWidget);
+    expect(find.text('Connections'), findsOneWidget);
+    expect(find.text('Live · Auto-refreshing'), findsOneWidget);
+    expect(find.text('AI - Innovation Massive Fund Investments'), findsOneWidget);
 
-    final carousel = find.byType(PageView);
-    await tester.drag(carousel, const Offset(-500, 0));
+    // Switch Home feed to Connections -> verifies direct 3-section 2-column grid
+    // (Suggestions, Recommendations, Connected) with zero Trending Articles inside Connections!
+    await tester.tap(find.text('Connections'));
     await tester.pumpAndSettle();
-    expect(find.text('4i Path in SprintX'), findsAtLeastNWidgets(1));
-    expect(find.text('01 · Inspire'), findsOneWidget);
-    expect(find.text('04 · Impact'), findsOneWidget);
-
-    await tester.drag(carousel, const Offset(-500, 0));
-    await tester.pumpAndSettle();
-    expect(find.text("India's Startup\nEcosystem, Connected"), findsOneWidget);
-
-    expect(find.text('Trending in SprintX'), findsOneWidget);
-    expect(find.text('GreenCharge'), findsOneWidget);
-    expect(find.text('4i Path in SprintX'), findsAtLeastNWidgets(1));
-    expect(find.text('01 · Inspire'), findsOneWidget);
-    expect(find.text('04 · Impact'), findsOneWidget);
-    expect(find.text('Startup Jobs'), findsOneWidget);
-    expect(find.text('sprintxapp'), findsOneWidget);
-
-    // 4i Path tab is removed from bottom nav; section lives on Home with Refer link
-    expect(find.byTooltip('4i Path'), findsNothing);
-    final referBtn = find.text('Refer');
-    await tester.ensureVisible(referBtn);
-    await tester.pumpAndSettle();
-    await tester.tap(referBtn);
-    await tester.pump();
-    expect(find.textContaining('Referral link copied:'), findsOneWidget);
-
-    // Tapping a Startup Job opens the centered transparent glass popup dialog
-    final jobCard = find.text('Battery Systems Engineer');
-    await tester.ensureVisible(jobCard);
-    await tester.pumpAndSettle();
-    await tester.tap(jobCard);
-    await tester.pumpAndSettle();
-    expect(find.text('Role Overview'), findsOneWidget);
-    expect(find.text('Posted by GreenCharge'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.close_rounded));
-    await tester.pumpAndSettle();
+    expect(find.text('Suggestions'), findsOneWidget);
+    expect(find.text('Recommendations'), findsOneWidget);
+    expect(find.text('Connected'), findsWidgets);
+    expect(find.text('AI - Innovation Massive Fund Investments'), findsNothing);
 
     // Hubs quick tile opens dedicated Nearby Hubs & Accelerators with map (no Events tab)
-    final hubsTile = find.text('Hubs');
-    await tester.ensureVisible(hubsTile);
-    await tester.pumpAndSettle();
-    await tester.tap(hubsTile);
+    await tester.tap(find.text('Hubs'));
     await tester.pumpAndSettle();
     expect(find.text('Nearby Hubs & Accelerators'), findsOneWidget);
     expect(find.text('Nearby Accelerators & Hubs Map'), findsOneWidget);
@@ -141,23 +112,25 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
-    // 4th bottom tab is renamed NC and hosts Communities
+    // 4th bottom tab NC hosts Pure Liquid Glass Communities | Jobs
     await tester.tap(find.byTooltip('NC'));
     await tester.pumpAndSettle();
-    expect(find.text('NC · Communities'), findsOneWidget);
-    expect(find.text('SprintX.Com Joint Community'), findsOneWidget);
+    expect(find.text('Network & Opportunities'), findsOneWidget);
+    expect(find.text('SprintX Joint Community'), findsOneWidget);
 
-    // Explore has BOTH Trending Articles AND Connections
+    // Explore Hub now hosts Trending Startups, 4i Innovation Path & Startup Jobs
     await tester.tap(find.byTooltip('Explore'));
     await tester.pumpAndSettle();
-    expect(find.text('Trending Articles'), findsOneWidget);
-    expect(find.text('Connections'), findsOneWidget);
-    expect(find.text('AI - Innovation Massive Fund Investments'), findsOneWidget);
-
-    await tester.tap(find.text('Connections'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('RECOMMENDED'), findsOneWidget);
-    expect(find.textContaining('YOUR CONNECTIONS'), findsOneWidget);
+    expect(find.text('Trending Startups'), findsOneWidget);
+    expect(find.text('GreenCharge'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('4i Innovation Path'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('4i Innovation Path'), findsOneWidget);
+    expect(find.text('Inspire'), findsOneWidget);
+    expect(find.text('Impact'), findsOneWidget);
 
     // Create tab shows full inline Thread cards with Like/Comment/Share/Save (no popup)
     await tester.tap(find.byTooltip('Create'));
@@ -171,7 +144,21 @@ void main() {
     expect(find.byTooltip('Profile'), findsNothing);
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
+    final drawerScroll = find.descendant(
+      of: find.byType(Drawer),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Settings & Themes'),
+      120,
+      scrollable: drawerScroll,
+    );
     expect(find.text('Settings & Themes'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('My Profile'),
+      -120,
+      scrollable: drawerScroll,
+    );
     await tester.tap(find.text('My Profile'));
     await tester.pumpAndSettle();
     expect(find.text('SPRINTX GOAL FOR YOUR INNOVATION'), findsOneWidget);
@@ -183,9 +170,12 @@ void main() {
     await tester.tap(find.text('Appearance & Themes'));
     await tester.pumpAndSettle();
     expect(find.text('Theme Mode'), findsOneWidget);
-    expect(find.text('Color Preset'), findsOneWidget);
-    expect(find.text('Emerald'), findsOneWidget);
-    expect(find.text('Aurora'), findsOneWidget);
+    expect(find.text('System'), findsOneWidget);
+    expect(find.text('Light'), findsOneWidget);
+    expect(find.text('Dark'), findsOneWidget);
+    expect(find.text('Inter'), findsOneWidget);
+    expect(find.text('Poppins'), findsOneWidget);
+    expect(find.text('Font Weight'), findsOneWidget);
   });
 
   testWidgets('Events flow opens checkout and displays opaque QR ticket', (

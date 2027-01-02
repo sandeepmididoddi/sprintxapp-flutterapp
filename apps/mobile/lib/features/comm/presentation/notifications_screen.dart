@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/glass_widgets.dart';
-import '../../../core/theme/theme_controller.dart';
 import '../../../core/widgets/sprintx_avatar.dart';
 import '../application/comm_providers.dart';
 
@@ -17,20 +16,18 @@ class NotificationsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(commProvider);
     final notifier = ref.read(commProvider.notifier);
-    final settings = ref.watch(appSettingsProvider);
     final items = state.visibleNotifications;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final primaryText = isDark ? Colors.white : const Color(0xFF0F172A);
     final secondaryText = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
-    final canvasBase = isDark ? settings.preset.darkCanvas : const Color(0xFFF3F4FA);
     final glassTint = isDark
-        ? Colors.white.withValues(alpha: 0.06)
-        : Colors.white.withValues(alpha: 0.56);
+        ? const Color(0xFF121122).withValues(alpha: 0.62)
+        : Colors.white.withValues(alpha: 0.72);
     final glassBorder = isDark
         ? Colors.white.withValues(alpha: 0.18)
-        : scheme.primary.withValues(alpha: 0.18);
+        : Colors.white.withValues(alpha: 0.94);
 
     final tabs = [
       ('All', state.unreadCountFor(null)),
@@ -39,8 +36,9 @@ class NotificationsScreen extends ConsumerWidget {
     ];
 
     return Scaffold(
-      backgroundColor: canvasBase,
-      body: Stack(
+      backgroundColor: SprintXGlassColors.opaqueCanvas(Theme.of(context).brightness),
+      body: MeshGradientBackdrop(
+        child: Stack(
         children: [
           // Luminous ambient mesh backdrop for genuine frosted Liquid Glass refraction
           Positioned.fill(
@@ -501,6 +499,7 @@ class NotificationsScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

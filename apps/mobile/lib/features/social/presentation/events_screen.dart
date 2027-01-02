@@ -9,6 +9,7 @@ import '../../../core/widgets/sprintx_policies.dart';
 import '../../events/domain/events_models.dart';
 import '../../events/presentation/events_tab_view.dart';
 import '../../events/presentation/my_tickets_screen.dart';
+import '../../events/presentation/widgets/events_calendar_section.dart';
 import '../../../core/widgets/sprintx_alert_toast.dart';
 
 /// Separate dedicated Events screen opened from the Home `Events` tile.
@@ -23,6 +24,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
   String _query = '';
   String _selectedFilter = 'All';
   String _sortMode = 'Upcoming';
+  DateTime? _selectedDate;
 
   static const List<GlassFilterOption> _filters = [
     GlassFilterOption(value: 'All', icon: Icons.grid_view_rounded),
@@ -132,6 +134,8 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final eventsState = ref.watch(eventsProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       extendBodyBehindAppBar: true,
       body: MeshGradientBackdrop(
@@ -153,10 +157,53 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
                   children: [
+                    if (eventsState.latestAlert != null)
+                      GlassContainer(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        borderRadius: 18,
+                        blurSigma: 14,
+                        tintColor: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.22 : 0.16),
+                        borderColor: const Color(0xFFF59E0B).withValues(alpha: 0.50),
+                        boxShadow: const [],
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.notifications_active_rounded,
+                                color: Color(0xFFF59E0B), size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                eventsState.latestAlert!,
+                                style: TextStyle(
+                                  fontSize: 11.8,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                ),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () => ref.read(eventsProvider.notifier).clearAlert(),
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 17,
+                                color: isDark ? Colors.white70 : Colors.black54,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    // Dynamic Week Strip + Expandable Full Month Calendar (below search/filter, above cards!)
+                    EventsCalendarSection(
+                      events: eventsState.events,
+                      tickets: eventsState.tickets,
+                      selectedDate: _selectedDate,
+                      onSelectDate: (d) => setState(() => _selectedDate = d),
+                    ),
                     EventsTabView(
                       query: _query,
                       filter: _selectedFilter,
                       sortMode: _sortMode,
+                      selectedDate: _selectedDate,
                     ),
                   ],
                 ),

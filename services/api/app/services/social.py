@@ -1,10 +1,12 @@
 """Business logic for Phase 3 Core Social Platform."""
 
+import base64
 import re
 import uuid
+from datetime import datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import request_id_ctx
@@ -27,7 +29,9 @@ from app.schemas.social import (
     CommentCreateRequest,
     CommentResponse,
     ConnectionResponse,
+    DirectoryPageResponse,
     ExploreResponse,
+    FeedPageResponse,
     FollowResponse,
     MediaUploadRequest,
     MediaUploadResponse,
@@ -49,6 +53,24 @@ ALLOWED_MEDIA_MIME_TYPES = {
     "image/webp",
     "application/pdf",
 }
+
+
+def _encode_post_cursor(created_at: datetime, post_id: uuid.UUID) -> str:
+    raw = f"{created_at.isoformat()}|{post_id}"
+    return base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii").rstrip("=")
+
+
+def _decode_post_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        decoded = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8")
+        ts_str, id_str = decoded.split("|", 1)
+        return datetime.fromisoformat(ts_str), uuid.UUID(id_str)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid feed cursor",
+        ) from exc
 
 
 class SocialService:
@@ -127,56 +149,112 @@ class SocialService:
             is_following=is_following,
         )
 
-    async def _serialize_post(self, post: Post, viewer_id: uuid.UUID) -> PostResponse:
-        profile = await self._session.get(UserProfile, post.author_user_id)
-        likes_count = (
+    async def _connection_peer_ids(self, viewer_id: uuid.UUID) -> set[uuid.UUID]:
+        accepted = (
             await self._session.execute(
-                select(func.count(Reaction.id)).where(
-                    Reaction.post_id == post.id, Reaction.kind == ReactionKind.LIKE
+                select(Connection).where(
+                    Connection.status == ConnectionStatus.ACCEPTED,
+                    or_(
+                        Connection.requester_user_id == viewer_id,
+                        Connection.addressee_user_id == viewer_id,
+                    ),
                 )
             )
-        ).scalar_one()
-        bookmarks_count = (
-            await self._session.execute(
-                select(func.count(Reaction.id)).where(
-                    Reaction.post_id == post.id, Reaction.kind == ReactionKind.BOOKMARK
-                )
+        ).scalars()
+        peer_ids: set[uuid.UUID] = set()
+        for conn in accepted:
+            peer_ids.add(
+                conn.addressee_user_id
+                if conn.requester_user_id == viewer_id
+                else conn.requester_user_id
             )
-        ).scalar_one()
-        comments_count = (
-            await self._session.execute(
-                select(func.count(Comment.id)).where(Comment.post_id == post.id)
-            )
-        ).scalar_one()
-        viewer_kinds = set(
-            (
+        return peer_ids
+
+    async def _serialize_posts_batch(
+        self, posts: list[Post], viewer_id: uuid.UUID
+    ) -> list[PostResponse]:
+        if not posts:
+            return []
+        post_ids = [p.id for p in posts]
+        author_ids = list({p.author_user_id for p in posts})
+
+        profiles_map: dict[uuid.UUID, UserProfile] = {
+            prof.user_id: prof
+            for prof in (
                 await self._session.execute(
-                    select(Reaction.kind).where(
-                        Reaction.post_id == post.id, Reaction.user_id == viewer_id
-                    )
+                    select(UserProfile).where(UserProfile.user_id.in_(author_ids))
                 )
             )
             .scalars()
             .all()
-        )
-        return PostResponse(
-            id=post.id,
-            author_user_id=post.author_user_id,
-            author_display_name=profile.display_name if profile else None,
-            author_headline=profile.headline if profile else None,
-            startup_id=post.startup_id,
-            title=post.title,
-            body=post.body,
-            category=post.category,
-            location=post.location,
-            likes_count=likes_count,
-            bookmarks_count=bookmarks_count,
-            comments_count=comments_count,
-            liked_by_me=ReactionKind.LIKE in viewer_kinds,
-            bookmarked_by_me=ReactionKind.BOOKMARK in viewer_kinds,
-            created_at=post.created_at,
-            updated_at=post.updated_at,
-        )
+        }
+
+        reaction_rows = (
+            await self._session.execute(
+                select(Reaction.post_id, Reaction.kind, func.count(Reaction.id))
+                .where(Reaction.post_id.in_(post_ids))
+                .group_by(Reaction.post_id, Reaction.kind)
+            )
+        ).all()
+        counts_map: dict[tuple[uuid.UUID, ReactionKind], int] = {
+            (pid, kind): int(cnt) for pid, kind, cnt in reaction_rows
+        }
+
+        comment_rows = (
+            await self._session.execute(
+                select(Comment.post_id, func.count(Comment.id))
+                .where(Comment.post_id.in_(post_ids))
+                .group_by(Comment.post_id)
+            )
+        ).all()
+        comments_map: dict[uuid.UUID, int] = {pid: int(cnt) for pid, cnt in comment_rows}
+
+        viewer_rows = (
+            await self._session.execute(
+                select(Reaction.post_id, Reaction.kind).where(
+                    Reaction.post_id.in_(post_ids), Reaction.user_id == viewer_id
+                )
+            )
+        ).all()
+        viewer_kinds_by_post: dict[uuid.UUID, set[ReactionKind]] = {}
+        for pid, kind in viewer_rows:
+            viewer_kinds_by_post.setdefault(pid, set()).add(kind)
+
+        peers = await self._connection_peer_ids(viewer_id)
+
+        out: list[PostResponse] = []
+        for post in posts:
+            profile = profiles_map.get(post.author_user_id)
+            viewer_kinds = viewer_kinds_by_post.get(post.id, set())
+            out.append(
+                PostResponse(
+                    id=post.id,
+                    author_user_id=post.author_user_id,
+                    author_display_name=profile.display_name if profile else None,
+                    author_headline=profile.headline if profile else None,
+                    startup_id=post.startup_id,
+                    title=post.title,
+                    body=post.body,
+                    category=post.category,
+                    location=post.location,
+                    likes_count=counts_map.get((post.id, ReactionKind.LIKE), 0),
+                    bookmarks_count=counts_map.get((post.id, ReactionKind.BOOKMARK), 0),
+                    comments_count=comments_map.get(post.id, 0),
+                    reposts_count=counts_map.get((post.id, ReactionKind.REPOST), 0),
+                    liked_by_me=ReactionKind.LIKE in viewer_kinds,
+                    bookmarked_by_me=ReactionKind.BOOKMARK in viewer_kinds,
+                    reposted_by_me=ReactionKind.REPOST in viewer_kinds,
+                    from_connection=(
+                        post.author_user_id in peers or post.author_user_id == viewer_id
+                    ),
+                    created_at=post.created_at,
+                    updated_at=post.updated_at,
+                )
+            )
+        return out
+
+    async def _serialize_post(self, post: Post, viewer_id: uuid.UUID) -> PostResponse:
+        return (await self._serialize_posts_batch([post], viewer_id))[0]
 
     async def create_post(self, author: User, payload: PostCreateRequest) -> PostResponse:
         post = Post(
@@ -193,6 +271,26 @@ class SocialService:
         await self._session.commit()
         return await self._serialize_post(post, author.id)
 
+    async def _build_posts_query(
+        self,
+        viewer_id: uuid.UUID,
+        *,
+        category: str | None = None,
+        tab: str = "trending",
+        q: str | None = None,
+    ):
+        stmt = select(Post)
+        if category and category != "All":
+            stmt = stmt.where(Post.category == category)
+        if q:
+            like_pattern = f"%{q}%"
+            stmt = stmt.where(or_(Post.title.ilike(like_pattern), Post.body.ilike(like_pattern)))
+        if tab == "connections":
+            peer_ids = await self._connection_peer_ids(viewer_id)
+            peer_ids.add(viewer_id)
+            stmt = stmt.where(Post.author_user_id.in_(peer_ids))
+        return stmt
+
     async def list_posts(
         self,
         viewer_id: uuid.UUID,
@@ -203,35 +301,92 @@ class SocialService:
         limit: int = 20,
         offset: int = 0,
     ) -> list[PostResponse]:
-        stmt = select(Post)
-        if category:
-            stmt = stmt.where(Post.category == category)
-        if q:
-            like_pattern = f"%{q}%"
-            stmt = stmt.where(or_(Post.title.ilike(like_pattern), Post.body.ilike(like_pattern)))
-        if tab == "connections":
-            accepted = (
-                await self._session.execute(
-                    select(Connection).where(
-                        Connection.status == ConnectionStatus.ACCEPTED,
-                        or_(
-                            Connection.requester_user_id == viewer_id,
-                            Connection.addressee_user_id == viewer_id,
-                        ),
-                    )
-                )
-            ).scalars()
-            peer_ids = {viewer_id}
-            for conn in accepted:
-                peer_ids.add(
-                    conn.addressee_user_id
-                    if conn.requester_user_id == viewer_id
-                    else conn.requester_user_id
-                )
-            stmt = stmt.where(Post.author_user_id.in_(peer_ids))
-        stmt = stmt.order_by(Post.created_at.desc()).limit(min(limit, 50)).offset(max(offset, 0))
+        stmt = await self._build_posts_query(viewer_id, category=category, tab=tab, q=q)
+        stmt = (
+            stmt.order_by(Post.created_at.desc(), Post.id.desc())
+            .limit(min(limit, 50))
+            .offset(max(offset, 0))
+        )
         posts = list((await self._session.execute(stmt)).scalars().all())
-        return [await self._serialize_post(p, viewer_id) for p in posts]
+        return await self._serialize_posts_batch(posts, viewer_id)
+
+    async def list_posts_feed(
+        self,
+        viewer_id: uuid.UUID,
+        *,
+        category: str | None = None,
+        tab: str = "trending",
+        q: str | None = None,
+        limit: int = 15,
+        cursor: str | None = None,
+    ) -> FeedPageResponse:
+        page_size = max(1, min(limit, 50))
+        stmt = await self._build_posts_query(viewer_id, category=category, tab=tab, q=q)
+        if cursor:
+            c_dt, c_id = _decode_post_cursor(cursor)
+            stmt = stmt.where(
+                or_(
+                    Post.created_at < c_dt,
+                    and_(Post.created_at == c_dt, Post.id < c_id),
+                )
+            )
+        stmt = stmt.order_by(Post.created_at.desc(), Post.id.desc()).limit(page_size + 1)
+        rows = list((await self._session.execute(stmt)).scalars().all())
+        has_more = len(rows) > page_size
+        page_rows = rows[:page_size]
+        items = await self._serialize_posts_batch(page_rows, viewer_id)
+        next_cursor = (
+            _encode_post_cursor(page_rows[-1].created_at, page_rows[-1].id)
+            if has_more and page_rows
+            else None
+        )
+        return FeedPageResponse(items=items, next_cursor=next_cursor, has_more=has_more)
+
+    async def list_connections_directory(
+        self,
+        viewer_id: uuid.UUID,
+        *,
+        tier: str = "suggested",
+        limit: int = 15,
+        cursor: str | None = None,
+    ) -> DirectoryPageResponse:
+        page_size = max(1, min(limit, 50))
+        offset = 0
+        if cursor:
+            try:
+                offset = max(0, int(cursor))
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid directory cursor"
+                ) from exc
+
+        peer_ids = await self._connection_peer_ids(viewer_id)
+        stmt = select(UserProfile).where(UserProfile.user_id != viewer_id)
+        if tier == "connected":
+            if not peer_ids:
+                return DirectoryPageResponse(tier=tier, items=[], next_cursor=None, has_more=False)
+            stmt = stmt.where(UserProfile.user_id.in_(peer_ids))
+        elif peer_ids:
+            stmt = stmt.where(UserProfile.user_id.notin_(peer_ids))
+
+        if tier == "recommended":
+            stmt = stmt.where(
+                or_(
+                    UserProfile.primary_persona.ilike("%investor%"),
+                    UserProfile.primary_persona.ilike("%mentor%"),
+                    UserProfile.primary_persona.ilike("%founder%"),
+                )
+            )
+
+        stmt = stmt.order_by(UserProfile.user_id.asc()).offset(offset).limit(page_size + 1)
+        rows = list((await self._session.execute(stmt)).scalars().all())
+        has_more = len(rows) > page_size
+        page_rows = rows[:page_size]
+        items = [await self.get_public_profile(p.user_id, viewer_id) for p in page_rows]
+        next_cursor = str(offset + page_size) if has_more else None
+        return DirectoryPageResponse(
+            tier=tier, items=items, next_cursor=next_cursor, has_more=has_more
+        )
 
     async def get_post(self, post_id: uuid.UUID, viewer_id: uuid.UUID) -> PostResponse:
         post = await self._session.get(Post, post_id)
@@ -433,6 +588,28 @@ class SocialService:
         conn.status = new_status
         await self._session.commit()
         return ConnectionResponse.model_validate(conn)
+
+    async def remove_connection(self, actor: User, target_user_id: uuid.UUID) -> None:
+        conn = (
+            await self._session.execute(
+                select(Connection).where(
+                    or_(
+                        and_(
+                            Connection.requester_user_id == actor.id,
+                            Connection.addressee_user_id == target_user_id,
+                        ),
+                        and_(
+                            Connection.requester_user_id == target_user_id,
+                            Connection.addressee_user_id == actor.id,
+                        ),
+                    )
+                )
+            )
+        ).scalar_one_or_none()
+        if conn is not None:
+            await self._session.delete(conn)
+            self._audit(actor.id, "connection.removed", "connection", str(conn.id))
+            await self._session.commit()
 
     async def create_startup(self, owner: User, payload: StartupCreateRequest) -> StartupResponse:
         exists = (

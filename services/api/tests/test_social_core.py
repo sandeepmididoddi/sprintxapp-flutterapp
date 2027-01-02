@@ -106,6 +106,81 @@ async def test_posts_reactions_comments_and_ownership(client: AsyncClient) -> No
     assert (await client.delete(f"/api/v1/posts/{post_id}", headers=ha)).status_code == 204
 
 
+async def test_cursor_feed_repost_and_directory(client: AsyncClient) -> None:
+    ha = {"Authorization": "Bearer tok-a"}
+    hb = {"Authorization": "Bearer tok-b"}
+    alice_id = (await client.post("/api/v1/auth/session", headers=ha)).json()["user"]["id"]
+    await client.post("/api/v1/auth/session", headers=hb)
+
+    created_ids: list[str] = []
+    for i in range(4):
+        resp = await client.post(
+            "/api/v1/posts",
+            headers=ha,
+            json={"title": f"Milestone {i}", "body": f"Update body {i}", "category": "Founders"},
+        )
+        assert resp.status_code == 201
+        created_ids.append(resp.json()["id"])
+
+    # Repost toggle works & updates count accurately
+    repost = await client.post(
+        f"/api/v1/posts/{created_ids[-1]}/reactions", headers=hb, json={"kind": "REPOST"}
+    )
+    assert repost.status_code == 200
+    assert repost.json()["active"] is True
+    assert repost.json()["count"] == 1
+
+    # Keyset cursor pagination returns zero duplicates across pages
+    p1 = await client.get("/api/v1/posts/feed?tab=trending&limit=2", headers=hb)
+    assert p1.status_code == 200
+    d1 = p1.json()
+    assert len(d1["items"]) == 2
+    assert d1["has_more"] is True
+    assert d1["next_cursor"] is not None
+    assert d1["items"][0]["reposts_count"] == 1
+    assert d1["items"][0]["reposted_by_me"] is True
+
+    p2 = await client.get(
+        f"/api/v1/posts/feed?tab=trending&limit=2&cursor={d1['next_cursor']}", headers=hb
+    )
+    assert p2.status_code == 200
+    d2 = p2.json()
+    assert len(d2["items"]) == 2
+    assert d2["has_more"] is False
+    seen_ids = {item["id"] for item in d1["items"]} | {item["id"] for item in d2["items"]}
+    assert seen_ids == set(created_ids)
+
+    # Connections directory excludes self and supports suggested/connected tiers
+    dir_sug = await client.get("/api/v1/connections/directory?tier=suggested&limit=10", headers=hb)
+    assert dir_sug.status_code == 200
+    assert any(u["user_id"] == alice_id for u in dir_sug.json()["items"])
+
+    # Before connecting, Bob's connections feed has 0 of Alice's posts
+    cf_before = await client.get("/api/v1/posts/feed?tab=connections&limit=10", headers=hb)
+    assert cf_before.status_code == 200
+    assert len(cf_before.json()["items"]) == 0
+
+    # Accept connection and verify Alice's posts now appear in Bob's connections feed
+    conn = await client.post(
+        "/api/v1/connections/request", headers=hb, json={"target_user_id": alice_id}
+    )
+    await client.post(
+        f"/api/v1/connections/{conn.json()['id']}/respond",
+        headers=ha,
+        json={"status": "ACCEPTED"},
+    )
+    cf_after = await client.get("/api/v1/posts/feed?tab=connections&limit=10", headers=hb)
+    assert cf_after.status_code == 200
+    assert len(cf_after.json()["items"]) == 4
+
+    # Remove connection cleanly & verify it leaves connected directory
+    rem = await client.delete(f"/api/v1/connections/{alice_id}", headers=hb)
+    assert rem.status_code == 204
+    dir_conn = await client.get("/api/v1/connections/directory?tier=connected&limit=10", headers=hb)
+    assert dir_conn.status_code == 200
+    assert all(u["user_id"] != alice_id for u in dir_conn.json()["items"])
+
+
 async def test_network_startups_sprints_search_and_media(client: AsyncClient) -> None:
     ha = {"Authorization": "Bearer tok-a"}
     hb = {"Authorization": "Bearer tok-b"}

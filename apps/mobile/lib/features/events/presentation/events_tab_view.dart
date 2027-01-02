@@ -16,11 +16,13 @@ class EventsTabView extends ConsumerWidget {
     this.query = '',
     this.filter = 'All',
     this.sortMode = 'Upcoming',
+    this.selectedDate,
   });
 
   final String query;
   final String filter;
   final String sortMode;
+  final DateTime? selectedDate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -43,7 +45,11 @@ class EventsTabView extends ConsumerWidget {
           e.venue.toLowerCase().contains(q) ||
           e.city.toLowerCase().contains(q) ||
           e.tags.any((t) => t.toLowerCase().contains(q));
-      return matchesFilter && matchesQuery;
+      final matchesDate = selectedDate == null ||
+          (e.startsAt.toLocal().year == selectedDate!.year &&
+              e.startsAt.toLocal().month == selectedDate!.month &&
+              e.startsAt.toLocal().day == selectedDate!.day);
+      return matchesFilter && matchesQuery && matchesDate;
     }).toList();
 
     if (sortMode == 'Free First') {
@@ -179,117 +185,150 @@ class _EditorialEventCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      height: 220,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.45),
-          width: 1,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(25),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final subColor = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+
+    // Option 3: Luma / Airbnb Split Editorial Card
+    // Top 158px untouched artwork + crisp adaptive Liquid Glass footer below.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: GlassContainer(
+        borderRadius: 24,
+        blurSigma: 10,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+        tintColor: isDark
+            ? const Color(0xFF100E1E).withValues(alpha: 0.74)
+            : Colors.white.withValues(alpha: 0.80),
+        borderColor: isDark
+            ? Colors.white.withValues(alpha: 0.16)
+            : Colors.white.withValues(alpha: 0.94),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
+            borderRadius: BorderRadius.circular(23),
             onTap: onTap,
-            child: Stack(
-              fit: StackFit.expand,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                // Full-bleed high-craft event banner
-                Image.asset(
-                  event.bannerAsset,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [event.accentColor, const Color(0xFF0F172A)],
-                      ),
-                    ),
-                  ),
-                ),
-                // Bottom frosted gradient fade scrim (editorial reference vibe!)
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.14),
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.48),
-                        Colors.black.withValues(alpha: 0.84),
-                      ],
-                      stops: const [0.0, 0.28, 0.62, 1.0],
-                    ),
-                  ),
-                ),
-                // Top floating date chip + bookmark
-                Positioned(
-                  top: 12,
-                  left: 12,
-                  right: 12,
-                  child: Row(
+                // Top 158px: 100% untouched full-bleed banner artwork
+                SizedBox(
+                  height: 158,
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.90),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Column(
-                          children: [
-                            Text(
-                              event.dayLabel,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
-                                height: 1.0,
-                                color: event.accentColor,
+                      event.customCoverUrl != null && event.customCoverUrl!.trim().isNotEmpty
+                          ? Image.network(
+                              event.customCoverUrl!.trim(),
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Image.asset(
+                                event.bannerAsset,
+                                fit: BoxFit.cover,
+                              ),
+                            )
+                          : Image.asset(
+                              event.bannerAsset,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [event.accentColor, const Color(0xFF0F172A)],
+                                  ),
+                                ),
                               ),
                             ),
-                            Text(
-                              event.monthLabel,
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                color: event.accentColor,
+                      // Whisper-light top edge tint only for date/bookmark clarity
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: 56,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.black.withValues(alpha: 0.18),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 12,
+                        left: 12,
+                        right: 12,
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.92),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    event.dayLabel,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 15,
+                                      height: 1.0,
+                                      color: event.accentColor,
+                                    ),
+                                  ),
+                                  Text(
+                                    event.monthLabel,
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                      color: event.accentColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Spacer(),
+                            InkWell(
+                              onTap: onToggleSave,
+                              borderRadius: BorderRadius.circular(20),
+                              child: Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.black.withValues(alpha: 0.40),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.42),
+                                  ),
+                                ),
+                                child: Icon(
+                                  saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                                  color: Colors.white,
+                                  size: 19,
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const Spacer(),
-                      InkWell(
-                        onTap: onToggleSave,
-                        borderRadius: BorderRadius.circular(20),
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.black.withValues(alpha: 0.38),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.40)),
-                          ),
-                          child: Icon(
-                            saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                            color: Colors.white,
-                            size: 19,
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
-                // Bottom crisp typography + attendee stack + price pill
-                Positioned(
-                  left: 14,
-                  right: 14,
-                  bottom: 13,
+                // Bottom: Crisp adaptive Liquid Glass info footer (zero text over photo!)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -297,29 +336,29 @@ class _EditorialEventCard extends StatelessWidget {
                         event.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 17.5,
+                        style: TextStyle(
+                          color: titleColor,
+                          fontSize: 15.8,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
+                          letterSpacing: -0.25,
                         ),
                       ),
                       const SizedBox(height: 3),
                       Row(
                         children: [
-                          const Icon(Icons.location_on_outlined, size: 13.5, color: Colors.white70),
+                          Icon(Icons.location_on_outlined, size: 13.5, color: subColor),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
                               event.venue,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Colors.white70, fontSize: 12),
+                              style: TextStyle(color: subColor, fontSize: 12),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 9),
                       Row(
                         children: [
                           SizedBox(
@@ -367,27 +406,35 @@ class _EditorialEventCard extends StatelessWidget {
                           Expanded(
                             child: Text(
                               '+${event.attendeeCount} Registered',
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: titleColor,
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5.5),
                             decoration: BoxDecoration(
-                              color: event.isFree
-                                  ? const Color(0xFF10B981)
-                                  : Colors.white.withValues(alpha: 0.92),
+                              color: event.isCancelled
+                                  ? const Color(0xFFDC2626)
+                                  : (event.isClosed || event.isSoldOut
+                                      ? const Color(0xFF64748B)
+                                      : (event.isFree
+                                          ? const Color(0xFF10B981)
+                                          : Theme.of(context).colorScheme.primary)),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
-                              event.formattedPrice,
-                              style: TextStyle(
+                              event.isCancelled
+                                  ? 'Cancelled'
+                                  : (event.isClosed
+                                      ? 'Closed'
+                                      : (event.isSoldOut ? 'Sold Out' : event.formattedPrice)),
+                              style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w800,
-                                color: event.isFree ? Colors.white : const Color(0xFF0F172A),
+                                color: Colors.white,
                               ),
                             ),
                           ),

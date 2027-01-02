@@ -23,7 +23,7 @@ class IntegrationsScreen extends ConsumerWidget {
     final nextBooking = state.bookings.where((b) => b.statusLabel == 'CONFIRMED').firstOrNull;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: SprintXGlassColors.opaqueCanvas(Theme.of(context).brightness),
       body: MeshGradientBackdrop(
         child: SafeArea(
           child: Column(

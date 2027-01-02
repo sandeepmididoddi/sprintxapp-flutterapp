@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/network/auth_header.dart';
+import '../../../core/network/dio_provider.dart';
 import '../../../core/services/live_sync_service.dart';
 
 class NotificationItem {
@@ -177,11 +180,50 @@ class CommNotifier extends Notifier<CommState> {
     _wsSub?.cancel();
     _wsSub = live.events.listen(_handleRealtimeEvent);
     ref.onDispose(() => _wsSub?.cancel());
+
+    final isTest = !kIsWeb && const bool.fromEnvironment('FLUTTER_TEST');
+    if (!isTest) {
+      Future.microtask(_hydrateNotifications);
+    }
     return CommState(
       notifications: _initialNotifs,
       messages: _initialMessages,
       realtimeConnected: live.isConnected,
     );
+  }
+
+  Future<void> _hydrateNotifications() async {
+    try {
+      final auth = await getFirebaseAuthOptions();
+      if (auth == null) return;
+      final resp = await ref
+          .read(dioProvider)
+          .get<List<dynamic>>('/notifications', options: auth);
+      final list = resp.data;
+      if (list == null || list.isEmpty) return;
+      final remote = list.whereType<Map<String, dynamic>>().map((j) {
+        return NotificationItem(
+          id: j['id'].toString(),
+          title: j['title']?.toString() ?? 'SprintX',
+          body: j['body']?.toString() ?? '',
+          category: (j['category']?.toString() ?? 'SYSTEM').toUpperCase(),
+          timeAgo: 'Recent',
+          isRead: j['is_read'] as bool? ?? false,
+          archived: j['archived'] as bool? ?? false,
+          isSystemIcon: (j['category']?.toString() ?? '').toUpperCase() == 'SYSTEM',
+        );
+      }).toList();
+      final merged = <String, NotificationItem>{};
+      for (final n in remote) {
+        merged[n.id] = n;
+      }
+      for (final n in state.notifications) {
+        merged.putIfAbsent(n.id, () => n);
+      }
+      state = state.copyWith(notifications: merged.values.toList());
+    } catch (_) {
+      // Safe offline fallback.
+    }
   }
 
   void _handleRealtimeEvent(LiveSyncEvent event) {
@@ -209,6 +251,33 @@ class CommNotifier extends Notifier<CommState> {
           id: id,
           title: 'SprintX Live Update',
           body: p['message']?.toString() ?? 'New announcement from SprintX team.',
+          category: 'SYSTEM',
+          timeAgo: 'Just now',
+          isSystemIcon: true,
+        );
+      case 'event.published':
+        incoming = NotificationItem(
+          id: 'evt-pub-${p['event_id'] ?? id}',
+          title: 'New Event: ${p['title'] ?? 'SprintX Event'}',
+          body: '${p['date_line'] ?? ''} · ${p['venue'] ?? p['city'] ?? ''}',
+          category: 'SYSTEM',
+          timeAgo: 'Just now',
+          isSystemIcon: true,
+        );
+      case 'event.reminder.1h':
+        incoming = NotificationItem(
+          id: 'evt-rem-${p['event_id'] ?? id}',
+          title: 'Starts in 1 hr: ${p['title'] ?? 'Upcoming Event'}',
+          body: p['message']?.toString() ?? 'Open My Tickets & Passes for your QR check-in pass.',
+          category: 'SYSTEM',
+          timeAgo: 'Just now',
+          isSystemIcon: true,
+        );
+      case 'event.cancelled':
+        incoming = NotificationItem(
+          id: 'evt-can-${p['event_id'] ?? id}',
+          title: 'Event Cancelled: ${p['title'] ?? 'SprintX Event'}',
+          body: '${p['reason'] ?? 'Cancelled by host.'} 100% refund initiated for active passes.',
           category: 'SYSTEM',
           timeAgo: 'Just now',
           isSystemIcon: true,
@@ -256,6 +325,28 @@ class CommNotifier extends Notifier<CommState> {
           timeAgo: 'Just now',
           isSystemIcon: true,
         );
+      case 'event.ticket.updated':
+        final code = p['ticket_code']?.toString() ?? '';
+        final st = p['status']?.toString() ?? 'UPDATED';
+        incoming = NotificationItem(
+          id: id,
+          title: 'Event Pass $st',
+          body: '${p['event_title'] ?? 'Your ticket'} ($code) status is now $st.',
+          category: 'SYSTEM',
+          timeAgo: 'Just now',
+          isSystemIcon: true,
+        );
+      case 'mentor.booking.updated':
+        final mRef = p['booking_ref']?.toString() ?? '';
+        final st = p['status']?.toString() ?? 'UPDATED';
+        incoming = NotificationItem(
+          id: id,
+          title: 'Mentor Session $st',
+          body: '${p['mentor_name'] ?? 'Mentor'} · ${p['slot_date'] ?? ''} ($mRef).',
+          category: 'SYSTEM',
+          timeAgo: 'Just now',
+          isSystemIcon: true,
+        );
       default:
         return;
     }
@@ -268,12 +359,27 @@ class CommNotifier extends Notifier<CommState> {
 
   void selectTab(int tab) => state = state.copyWith(selectedTab: tab);
 
+  /// Inserts an idempotent local in-app notification (e.g. 1-hour event reminders).
+  void pushLocalNotification(NotificationItem item) {
+    if (state.notifications.any((n) => n.id == item.id)) return;
+    state = state.copyWith(notifications: [item, ...state.notifications]);
+  }
+
   void markRead(String id) {
     state = state.copyWith(
       notifications: state.notifications
           .map((n) => n.id == id ? n.copyWith(isRead: true) : n)
           .toList(),
     );
+    if (!id.startsWith('n-') && !id.startsWith('live-')) {
+      unawaited(() async {
+        try {
+          final auth = await getFirebaseAuthOptions();
+          if (auth == null) return;
+          await ref.read(dioProvider).post<dynamic>('/notifications/$id/read', options: auth);
+        } catch (_) {}
+      }());
+    }
   }
 
   void markAllRead() {
@@ -288,6 +394,15 @@ class CommNotifier extends Notifier<CommState> {
           .map((n) => n.id == id ? n.copyWith(archived: true) : n)
           .toList(),
     );
+    if (!id.startsWith('n-') && !id.startsWith('live-')) {
+      unawaited(() async {
+        try {
+          final auth = await getFirebaseAuthOptions();
+          if (auth == null) return;
+          await ref.read(dioProvider).post<dynamic>('/notifications/$id/archive', options: auth);
+        } catch (_) {}
+      }());
+    }
   }
 
   void respondToRequest(String id, String decision) {

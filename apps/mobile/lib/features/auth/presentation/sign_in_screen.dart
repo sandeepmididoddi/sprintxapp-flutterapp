@@ -44,14 +44,32 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         return 'Domain not authorized in Firebase. Use http://localhost:8080 or add 127.0.0.1 in Firebase Console → Authentication → Settings → Authorized domains.';
       }
       if (err.code == 'operation-not-allowed') {
+        final msg = (err.message ?? '').toLowerCase();
+        if (msg.contains('region')) {
+          return 'SMS region blocked! Enable India (+91) in Firebase Console → Authentication → Settings → SMS region policy (Allowlist), then Save.';
+        }
         return 'This sign-in provider is not enabled yet in Firebase Console (sprintx-dev → Authentication → Sign-in method).';
+      }
+      if (err.code == 'billing-not-enabled') {
+        return 'Real SMS requires Firebase Blaze plan (or add test phone numbers under Authentication → Sign-in method → Phone).';
+      }
+      if (err.code == 'app-not-authorized' || err.code == 'missing-client-identifier') {
+        return 'Android app not authorized for OTP. Add SHA-1 & SHA-256 fingerprints in Firebase Project Settings and re-download google-services.json.';
       }
       return err.message ?? 'Authentication failed (${err.code}).';
     }
     if (err is DioException) {
       final data = err.response?.data;
-      if (data is Map && data['detail'] is String) {
-        return data['detail'] as String;
+      if (data is Map) {
+        if (data['detail'] is String) return data['detail'] as String;
+        final errObj = data['error'];
+        if (errObj is Map && errObj['message'] is String) {
+          return errObj['message'] as String;
+        }
+      }
+      final code = err.response?.statusCode;
+      if (code != null) {
+        return 'Authentication server error (HTTP $code). Please retry.';
       }
       return 'Unable to reach SprintX API. Check that the backend server is running.';
     }
@@ -173,7 +191,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final draft = ref.watch(onboardingDraftProvider);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: SprintXGlassColors.opaqueCanvas(Theme.of(context).brightness),
       body: SingleChildScrollView(
         child: Column(
           children: [

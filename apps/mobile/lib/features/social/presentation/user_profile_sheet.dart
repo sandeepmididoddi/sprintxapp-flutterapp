@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/glass_widgets.dart';
 import '../../../core/widgets/sprintx_alert_toast.dart';
 
 const Color _kFigmaProfileBlue = Color(0xFF1162F0);
@@ -16,9 +17,11 @@ Future<void> showUserProfileSheet(
   return Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
-      builder: (_) => Scaffold(
-        backgroundColor: Colors.white,
-        body: _OtherProfileSheetBody(name: name, role: role, bio: bio),
+      builder: (ctx) => Scaffold(
+        backgroundColor: SprintXGlassColors.opaqueCanvas(Theme.of(ctx).brightness),
+        body: MeshGradientBackdrop(
+          child: _OtherProfileSheetBody(name: name, role: role, bio: bio),
+        ),
       ),
     ),
   );
@@ -45,12 +48,29 @@ class _OtherProfileSheetBodyState extends State<_OtherProfileSheetBody> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
+    final titleColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
     return Column(
       children: [
-        // Exact Figma royal blue header block
+        // Adaptive Pure Liquid Glass profile header block
         Container(
           width: double.infinity,
-          color: _kFigmaProfileBlue,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isDark
+                  ? [
+                      const Color(0xFF130C29).withValues(alpha: 0.92),
+                      const Color(0xFF4C1D95).withValues(alpha: 0.72),
+                    ]
+                  : [
+                      const Color(0xFF6D28D9).withValues(alpha: 0.90),
+                      const Color(0xFF0EA5E9).withValues(alpha: 0.84),
+                    ],
+            ),
+          ),
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
           child: SafeArea(
             bottom: false,
@@ -165,13 +185,20 @@ class _OtherProfileSheetBodyState extends State<_OtherProfileSheetBody> {
           ),
           ),
         ),
-        // Exact Figma blue pill segmented tab bar
+        // Adaptive Liquid Glass segmented tab bar
         Container(
           margin: const EdgeInsets.all(14),
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
-            borderRadius: BorderRadius.circular(12),
+            color: isDark
+                ? const Color(0xFF121122).withValues(alpha: 0.72)
+                : Colors.white.withValues(alpha: 0.78),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.16)
+                  : Colors.white.withValues(alpha: 0.92),
+            ),
           ),
           child: Row(
             children: ['Bio', 'Passion', 'Community', 'Portfolio'].asMap().entries.map((entry) {
@@ -183,7 +210,7 @@ class _OtherProfileSheetBodyState extends State<_OtherProfileSheetBody> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
-                      color: active ? _kFigmaProfileBlue : Colors.transparent,
+                      color: active ? primary : Colors.transparent,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
@@ -192,7 +219,7 @@ class _OtherProfileSheetBodyState extends State<_OtherProfileSheetBody> {
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
-                        color: active ? Colors.white : AppColors.textPrimary,
+                        color: active ? Colors.white : titleColor,
                       ),
                     ),
                   ),
@@ -202,7 +229,8 @@ class _OtherProfileSheetBodyState extends State<_OtherProfileSheetBody> {
           ),
         ),
         Expanded(
-          child: SingleChildScrollView(
+          child: TransitionDeferred(
+            child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
             child: _tab == 0
               ? Column(
@@ -260,6 +288,7 @@ class _OtherProfileSheetBodyState extends State<_OtherProfileSheetBody> {
                             ),
                           ),
                         ),
+          ),
           ),
         ),
       ],

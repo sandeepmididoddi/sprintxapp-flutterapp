@@ -1,8 +1,13 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_theme.dart';
-import '../../events/presentation/events_tab_view.dart';
+import '../../../core/network/auth_header.dart';
+import '../../../core/network/dio_provider.dart';
+import '../../../core/theme/glass_widgets.dart';
+import '../../../core/widgets/sprintx_alert_toast.dart';
 
 class EcosystemCommunity {
   const EcosystemCommunity({
@@ -62,7 +67,7 @@ class EcosystemState {
   const EcosystemState({
     required this.communities,
     required this.jobs,
-    this.tab = 0, // 0 = Hubs, 1 = Events
+    this.tab = 0, // 0 = Communities, 1 = Jobs
     this.query = '',
   });
 
@@ -87,47 +92,93 @@ class EcosystemState {
 
 class EcosystemNotifier extends Notifier<EcosystemState> {
   @override
-  EcosystemState build() => const EcosystemState(
-        communities: [
-          EcosystemCommunity(id: 'c1', name: 'SprintX.Com Joint Community', subtitle: '1M Connects'),
-          EcosystemCommunity(id: 'c2', name: 'AI Robotics', subtitle: '10M Connects'),
-          EcosystemCommunity(id: 'c3', name: 'Early Stage Startups', subtitle: '80k Connects'),
-          EcosystemCommunity(id: 'c4', name: 'Investments', subtitle: '10K Explorers'),
-          EcosystemCommunity(id: 'c5', name: 'Co-Founders Choice', subtitle: '40K Connects'),
-        ],
-        jobs: [
-          EcosystemJob(
-            id: 'j1',
-            title: 'Battery Systems Engineer',
-            company: 'GreenCharge',
-            location: 'Hyderabad · Hybrid',
-            jobType: 'Full-time',
-            experience: '1–3 yrs',
-            description:
-                'Build next-gen EV battery swapping station firmware and cloud telemetry with GreenCharge.',
-          ),
-          EcosystemJob(
-            id: 'j2',
-            title: 'Flutter Product Engineer',
-            company: 'Quantum.ai',
-            location: 'Bengaluru · Remote',
-            jobType: 'Full-time',
-            experience: '2–4 yrs',
-            description:
-                'Own mobile experiences for AI robotics dashboards, real-time alerts, and startup workflows.',
-          ),
-          EcosystemJob(
-            id: 'j3',
-            title: 'Robotics Perception Intern',
-            company: 'Urobotics',
-            location: 'Hyderabad · Onsite',
-            jobType: 'Internship',
-            experience: '0–1 yr',
-            description:
-                'Work alongside founders on computer vision pipelines for industrial automation pilots.',
-          ),
-        ],
+  EcosystemState build() {
+    final isTest = !kIsWeb && const bool.fromEnvironment('FLUTTER_TEST');
+    if (!isTest) {
+      Future.microtask(_hydrateFromApi);
+    }
+    return const EcosystemState(
+      communities: [
+        EcosystemCommunity(id: 'c1', name: 'SprintX Joint Community', subtitle: '1M Connects · Global'),
+        EcosystemCommunity(id: 'c2', name: 'AI Robotics Collective', subtitle: '10K Builders · Hyderabad'),
+        EcosystemCommunity(id: 'c3', name: 'Early Stage Founders', subtitle: '80K Connects · Seed'),
+        EcosystemCommunity(id: 'c4', name: 'Angel Investments Circle', subtitle: '10K Explorers · VCs'),
+        EcosystemCommunity(id: 'c5', name: 'Co-Founders Choice', subtitle: '40K Connects · Matching'),
+      ],
+      jobs: [
+        EcosystemJob(
+          id: 'j1',
+          title: 'Battery Systems Engineer',
+          company: 'GreenCharge',
+          location: 'Hyderabad · Hybrid',
+          jobType: 'Full-time',
+          experience: '1–3 yrs',
+          description:
+              'Build next-gen EV battery swapping station firmware and cloud telemetry with GreenCharge.',
+        ),
+        EcosystemJob(
+          id: 'j2',
+          title: 'Flutter Product Engineer',
+          company: 'Quantum.ai',
+          location: 'Bengaluru · Remote',
+          jobType: 'Full-time',
+          experience: '2–4 yrs',
+          description:
+              'Own mobile experiences for AI robotics dashboards, real-time alerts, and startup workflows.',
+        ),
+        EcosystemJob(
+          id: 'j3',
+          title: 'Robotics Perception Intern',
+          company: 'Urobotics',
+          location: 'Hyderabad · Onsite',
+          jobType: 'Internship',
+          experience: '0–1 yr',
+          description:
+              'Work alongside founders on computer vision pipelines for industrial automation pilots.',
+        ),
+      ],
+    );
+  }
+
+  Future<void> _hydrateFromApi() async {
+    try {
+      final auth = await getFirebaseAuthOptions();
+      if (auth == null) return;
+      final dio = ref.read(dioProvider);
+      final cResp = await dio.get<List<dynamic>>('/communities', options: auth);
+      final jResp = await dio.get<List<dynamic>>('/jobs', options: auth);
+
+      final nextComms = cResp.data
+          ?.whereType<Map<String, dynamic>>()
+          .map((j) => EcosystemCommunity(
+                id: j['id'].toString(),
+                name: j['name']?.toString() ?? 'Community',
+                subtitle: j['description']?.toString() ?? 'SprintX Ecosystem',
+              ))
+          .toList();
+      final nextJobs = jResp.data
+          ?.whereType<Map<String, dynamic>>()
+          .map((j) => EcosystemJob(
+                id: j['id'].toString(),
+                title: j['title']?.toString() ?? 'Role',
+                company: j['company_name']?.toString() ?? 'Startup',
+                location: j['location']?.toString() ?? 'Hyderabad',
+                jobType: j['job_type']?.toString() ?? 'Full-time',
+                experience: j['experience_level']?.toString() ?? '1–3 yrs',
+                description: j['description']?.toString() ?? '',
+              ))
+          .toList();
+
+      state = state.copyWith(
+        communities: (nextComms != null && nextComms.isNotEmpty)
+            ? [...nextComms, ...state.communities]
+            : state.communities,
+        jobs: (nextJobs != null && nextJobs.isNotEmpty) ? [...nextJobs, ...state.jobs] : state.jobs,
       );
+    } catch (_) {
+      // Safe offline fallback.
+    }
+  }
 
   void selectTab(int tab) => state = state.copyWith(tab: tab);
   void setQuery(String q) => state = state.copyWith(query: q);
@@ -138,12 +189,34 @@ class EcosystemNotifier extends Notifier<EcosystemState> {
           .map((c) => c.id == id ? c.copyWith(requested: true) : c)
           .toList(),
     );
+    if (!id.startsWith('c')) {
+      unawaited(() async {
+        try {
+          final auth = await getFirebaseAuthOptions();
+          if (auth == null) return;
+          await ref.read(dioProvider).post<dynamic>('/communities/$id/join', options: auth);
+        } catch (_) {}
+      }());
+    }
   }
 
   void applyJob(String id) {
     state = state.copyWith(
       jobs: state.jobs.map((j) => j.id == id ? j.copyWith(applied: true) : j).toList(),
     );
+    if (!id.startsWith('j')) {
+      unawaited(() async {
+        try {
+          final auth = await getFirebaseAuthOptions();
+          if (auth == null) return;
+          await ref.read(dioProvider).post<dynamic>(
+                '/jobs/$id/apply',
+                data: {'cover_note': 'Applied via SprintX Mobile App'},
+                options: auth,
+              );
+        } catch (_) {}
+      }());
+    }
   }
 }
 
@@ -151,9 +224,10 @@ final ecosystemProvider = NotifierProvider<EcosystemNotifier, EcosystemState>(
   EcosystemNotifier.new,
 );
 
-/// Hubs Screen (per annotated image 1):
-/// ONLY side-by-side `Hubs` | `Events` tabs separated by a vertical divider line.
-/// (`Communities` moved to `NC` tab; `Jobs` moved to Home screen bottom.)
+/// Redesigned Pure Liquid Glass **`NC` Network & Opportunities** screen:
+/// - Removes old raw Material `AppBar` & flat white `Card`s completely!
+/// - Animated Liquid Glass switcher: **`Communities` | `Jobs`**
+/// - Live FastAPI DB sync (`/api/v1/communities`, `/api/v1/jobs`) with safe offline fallback
 class CommunityPlaceholderScreen extends ConsumerWidget {
   const CommunityPlaceholderScreen({super.key});
 
@@ -161,157 +235,314 @@ class CommunityPlaceholderScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(ecosystemProvider);
     final notifier = ref.read(ecosystemProvider.notifier);
-    final q = state.query.trim().toLowerCase();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
+    final titleColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final subColor = isDark ? Colors.white70 : const Color(0xFF475569);
+    final q = state.query.trim().toLowerCase();
     final activeTab = state.tab == 1 ? 1 : 0;
 
-    final hubs = const [
-      ('T-Hub Innovation Center', 'Innovation Hub · Hyderabad'),
-      ('IIT Madras Research Park', 'Accelerator · Chennai'),
-      ('NSRCEL IIM Bangalore', 'Incubator · Bengaluru'),
-    ].where((h) => q.isEmpty || h.$1.toLowerCase().contains(q)).toList();
+    final comms = state.communities
+        .where((c) =>
+            q.isEmpty ||
+            c.name.toLowerCase().contains(q) ||
+            c.subtitle.toLowerCase().contains(q))
+        .toList();
+    final jobs = state.jobs
+        .where((j) =>
+            q.isEmpty ||
+            j.title.toLowerCase().contains(q) ||
+            j.company.toLowerCase().contains(q))
+        .toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Hubs & Events')),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: TextField(
-              onChanged: notifier.setQuery,
-              decoration: const InputDecoration(
-                hintText: 'Search hubs or events...',
-                prefixIcon: Icon(Icons.search_rounded),
-              ),
-            ),
-          ),
-          // Side-by-side `Hubs` | `Events` tabs separated by a vertical line
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Theme.of(context).dividerColor),
-            ),
-            child: IntrinsicHeight(
-              child: Row(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            // Pure Liquid Glass Header
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
-                      onTap: () => notifier.selectTab(0),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        decoration: BoxDecoration(
-                          color: activeTab == 0 ? primary : Colors.transparent,
-                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(13)),
-                        ),
-                        child: Text(
-                          'Hubs',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: activeTab == 0 ? Colors.white : null,
-                          ),
+                  Text(
+                    'Network & Opportunities',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      color: titleColor,
+                    ),
+                  ),
+                  Text(
+                    'Communities & startup roles across SprintX',
+                    style: TextStyle(fontSize: 12, color: subColor),
+                  ),
+                  const SizedBox(height: 12),
+                  // Liquid Glass Search Capsule
+                  GlassContainer(
+                    borderRadius: 999,
+                    blurSigma: 20,
+                    boxShadow: const [],
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                    tintColor: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : Colors.white.withValues(alpha: 0.65),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: TextField(
+                        onChanged: notifier.setQuery,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          hintText: 'Search communities or jobs...',
+                          prefixIcon: Icon(Icons.search_rounded, size: 19),
                         ),
                       ),
                     ),
                   ),
-                  VerticalDivider(
-                    width: 1,
-                    thickness: 1,
-                    color: Theme.of(context).dividerColor,
-                  ),
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: const BorderRadius.horizontal(right: Radius.circular(14)),
-                      onTap: () => notifier.selectTab(1),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        decoration: BoxDecoration(
-                          color: activeTab == 1 ? primary : Colors.transparent,
-                          borderRadius: const BorderRadius.horizontal(right: Radius.circular(13)),
-                        ),
-                        child: Text(
-                          'Events',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: activeTab == 1 ? Colors.white : null,
+                  const SizedBox(height: 12),
+                  // Animated Glass Pill Switcher: Communities | Jobs
+                  GlassContainer(
+                    borderRadius: 999,
+                    blurSigma: 22,
+                    boxShadow: const [],
+                    padding: const EdgeInsets.all(4),
+                    tintColor: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : Colors.white.withValues(alpha: 0.65),
+                    child: Row(
+                      children: [
+                        for (final entry in const [(0, 'Communities'), (1, 'Jobs')])
+                          Expanded(
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: () => notifier.selectTab(entry.$1),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 220),
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: activeTab == entry.$1 ? primary : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    entry.$2,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: activeTab == entry.$1 ? Colors.white : titleColor,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-              children: activeTab == 0
-                  ? hubs
-                      .map(
-                        (h) => Card(
+
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
+                children: activeTab == 0
+                    ? comms.map((c) {
+                        return GlassContainer(
                           margin: const EdgeInsets.only(bottom: 10),
-                          child: ListTile(
-                            onTap: () {
-                              showModalBottomSheet<void>(
-                                context: context,
-                                backgroundColor: Theme.of(context).colorScheme.surface,
-                                shape: const RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                          borderRadius: 22,
+                          blurSigma: 22,
+                          boxShadow: const [],
+                          padding: const EdgeInsets.all(14),
+                          tintColor: isDark
+                              ? const Color(0xFF0B0B16).withValues(alpha: 0.54)
+                              : Colors.white.withValues(alpha: 0.72),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: primary.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(14),
                                 ),
-                                builder: (ctx) => Padding(
-                                  padding: const EdgeInsets.all(24),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        h.$1,
-                                        style: const TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w800,
-                                        ),
+                                child: Icon(Icons.groups_rounded, color: primary, size: 22),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      c.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: titleColor,
                                       ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        h.$2,
-                                        style: const TextStyle(color: AppColors.textSecondary),
-                                      ),
-                                      const SizedBox(height: 18),
-                                      ElevatedButton(
-                                        onPressed: () => Navigator.of(ctx).pop(),
-                                        child: const Text('Close'),
-                                      ),
-                                    ],
+                                    ),
+                                    Text(
+                                      c.subtitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 11.5, color: subColor),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              SizedBox(
+                                height: 34,
+                                child: ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    minimumSize: const Size(74, 34),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                                    backgroundColor: c.requested
+                                        ? const Color(0xFF10B981)
+                                        : primary,
+                                    foregroundColor: Colors.white,
+                                    shape: const StadiumBorder(),
+                                  ),
+                                  onPressed: c.requested
+                                      ? null
+                                      : () {
+                                          notifier.requestJoin(c.id);
+                                          showSprintXSnack(context, 'Join request sent to ${c.name}!');
+                                        },
+                                  child: Text(
+                                    c.requested ? 'Joined ✓' : '+ Join',
+                                    style: const TextStyle(
+                                        fontSize: 11.5, fontWeight: FontWeight.w800),
                                   ),
                                 ),
-                              );
-                            },
-                            leading: const CircleAvatar(
-                              backgroundColor: AppColors.lavenderWash,
-                              child: Icon(Icons.apartment_rounded, color: AppColors.accentViolet),
-                            ),
-                            title: Text(h.$1, style: const TextStyle(fontWeight: FontWeight.w700)),
-                            subtitle: Text(h.$2),
-                            trailing: const Icon(
-                              Icons.chevron_right_rounded,
-                              color: AppColors.textMuted,
-                            ),
+                              ),
+                            ],
                           ),
-                        ),
-                      )
-                      .toList()
-                  : [EventsTabView(query: q)],
+                        );
+                      }).toList()
+                    : jobs.map((j) {
+                        return GlassContainer(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          borderRadius: 24,
+                          blurSigma: 22,
+                          boxShadow: const [],
+                          padding: const EdgeInsets.all(15),
+                          tintColor: isDark
+                              ? const Color(0xFF0B0B16).withValues(alpha: 0.56)
+                              : Colors.white.withValues(alpha: 0.72),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          j.title,
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w800,
+                                            color: titleColor,
+                                          ),
+                                        ),
+                                        Text(
+                                          '${j.company} · ${j.location}',
+                                          style: TextStyle(fontSize: 12, color: subColor),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    padding:
+                                        const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      j.jobType,
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF059669),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                j.description,
+                                style: TextStyle(fontSize: 12.2, height: 1.4, color: subColor),
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Container(
+                                    padding:
+                                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: primary.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      j.experience,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: primary,
+                                      ),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  SizedBox(
+                                    height: 36,
+                                    child: ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        minimumSize: const Size(110, 36),
+                                        backgroundColor: j.applied
+                                            ? const Color(0xFF10B981)
+                                            : primary,
+                                        foregroundColor: Colors.white,
+                                        shape: const StadiumBorder(),
+                                      ),
+                                      onPressed: j.applied
+                                          ? null
+                                          : () {
+                                              notifier.applyJob(j.id);
+                                              showSprintXSnack(
+                                                context,
+                                                'Application sent to ${j.company}!',
+                                              );
+                                            },
+                                      child: Text(
+                                        j.applied ? 'Applied ✓' : 'Quick Apply →',
+                                        style: const TextStyle(
+                                            fontSize: 12, fontWeight: FontWeight.w800),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

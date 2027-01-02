@@ -96,6 +96,7 @@ from app.models.mentors import (
     UserAppIntegration,
 )
 from app.models.tracking_sync import (
+    CatalogEvent,
     EventTicketPass,
     MentorBookingSync,
     MentorSlotConfig,

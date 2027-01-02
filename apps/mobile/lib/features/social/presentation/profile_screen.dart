@@ -306,7 +306,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final draft = ref.watch(onboardingDraftProvider);
     final social = ref.watch(socialFeedProvider);
     final mem = ref.watch(membershipProvider);
-    final settings = ref.watch(appSettingsProvider);
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -324,16 +323,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final primaryText = isDark ? Colors.white : const Color(0xFF0F172A);
     final secondaryText = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
     final glassTint = isDark
-        ? Colors.white.withValues(alpha: 0.06)
-        : Colors.white.withValues(alpha: 0.58);
+        ? const Color(0xFF121122).withValues(alpha: 0.62)
+        : Colors.white.withValues(alpha: 0.72);
     final glassBorder = isDark
         ? Colors.white.withValues(alpha: 0.18)
-        : scheme.primary.withValues(alpha: 0.18);
-    final canvasBase = isDark ? settings.preset.darkCanvas : const Color(0xFFF3F4FA);
+        : Colors.white.withValues(alpha: 0.94);
 
     return Scaffold(
-      backgroundColor: canvasBase,
-      body: Stack(
+      backgroundColor: SprintXGlassColors.opaqueCanvas(Theme.of(context).brightness),
+      body: MeshGradientBackdrop(
+        child: Stack(
         children: [
           // Luminous ambient mesh backdrop so Pure Liquid Glass refracts color gracefully
           Positioned.fill(
@@ -913,6 +912,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

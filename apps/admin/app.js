@@ -48,10 +48,7 @@ const state = {
     { id: "h2", name: "NSRCEL IIMB", city: "Bengaluru", type: "ACCELERATOR", status: "LIVE" },
     { id: "h3", name: "WE Hub", city: "Hyderabad", type: "INNOVATION_HUB", status: "LIVE" },
   ],
-  events: [
-    { id: "e1", title: "SprintX Founder Demo Day", city: "Hyderabad", price: 499, seats: 120, status: "PUBLISHED" },
-    { id: "e2", title: "4i Pitch Deck Clinic", city: "Online · Meet", price: 0, seats: 250, status: "PUBLISHED" },
-  ],
+  events: [],
   bookings: [
     { id: "bk1", user: "Sandeep", mentor: "Arjun Mehta", slot: "27 Dec · 10:30 AM", amount: 1500, feePct: 15, status: "CONFIRMED", sync: `<span class="sync-pair">${CHECK_MINI_SVG} Meet · ${CHECK_MINI_SVG} Notion</span>` },
     { id: "bk2", user: "Priya", mentor: "Ananya Rao", slot: "30 Dec · 03:30 PM", amount: 1000, feePct: 10, status: "CONFIRMED", sync: `<span class="sync-pair">${CHECK_MINI_SVG} Meet · ${CHECK_MINI_SVG} Notion</span>` },
@@ -234,6 +231,16 @@ function connectWebSocket() {
           if (currentTab === "mentors" || currentTab === "analytics") {
             renderTab(currentTab);
           }
+        } else if (msg.type === "event.catalog.updated" && msg.payload) {
+          upsertCatalogEvent(msg.payload);
+          showToast(`Event updated live: ${msg.payload.title} (${msg.payload.status})`);
+          if (currentTab === "events" || currentTab === "analytics") {
+            renderTab(currentTab);
+          }
+        } else if (msg.type === "event.cancelled" && msg.payload) {
+          showToast(`Event cancelled: ${msg.payload.title} (${msg.payload.refunded_tickets || 0} ticket(s) 100% refunded)`);
+          loadAdminEvents();
+          loadAdminTracking();
         } else if (msg.type === "event.ticket.updated" && msg.payload) {
           upsertEventTicket(msg.payload);
           showToast(`Event ticket ${msg.payload.ticket_code} → ${msg.payload.status}`);
@@ -640,14 +647,300 @@ function renderHubs() {
   return `<div class="glass-card table-card"><table><thead><tr><th>Hub Name</th><th>City</th><th>Type</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
-function renderEvents() {
-  const rows = state.events
-    .map(
-      (e) => `<tr><td><strong>${e.title}</strong></td><td>${e.city}</td><td>₹${e.price}</td><td>${e.seats}</td><td><span class="badge-green">${e.status}</span></td></tr>`
-    )
-    .join("");
-  return `<div class="glass-card table-card"><table><thead><tr><th>Event</th><th>Venue</th><th>Ticket (₹)</th><th>Seats</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+const EVENT_CITY_COORDS = {
+  Hyderabad: { lat: 17.4348, lng: 78.3845 },
+  Bengaluru: { lat: 12.9716, lng: 77.5946 },
+  Chennai: { lat: 12.9915, lng: 80.2417 },
+  Mumbai: { lat: 19.0760, lng: 72.8777 },
+  Delhi: { lat: 28.6139, lng: 77.2090 },
+  Online: { lat: 17.4348, lng: 78.3845 },
+};
+
+const EVENT_BANNER_PRESETS = [
+  ["assets/images/event_ai_robotics.jpg", "AI & Robotics Hub"],
+  ["assets/images/event_healthcare.jpg", "Healthcare Roundtable"],
+  ["assets/images/event_demo_day.jpg", "Founder Demo Day Stage"],
+  ["assets/images/event_ev_cleantech.jpg", "EV & CleanTech Summit"],
+  ["assets/images/event_fintech_saas.jpg", "FinTech & SaaS Atrium"],
+  ["assets/images/event_founder_mixer.jpg", "Espresso Pitch Mixer"],
+  ["assets/images/event_buildathon.jpg", "Weekend Buildathon"],
+  ["assets/images/event_d2c_conclave.jpg", "D2C Brand Conclave"],
+  ["assets/images/event_women_in_tech.jpg", "Women in Tech Panel"],
+];
+
+let editingEventId = null;
+
+function upsertCatalogEvent(ev) {
+  if (!ev || !ev.id) return;
+  const idx = state.events.findIndex((x) => x.id === ev.id);
+  if (idx >= 0) {
+    state.events[idx] = { ...state.events[idx], ...ev };
+  } else {
+    state.events.push(ev);
+  }
+  state.events.sort((a, b) => String(a.starts_at || "").localeCompare(String(b.starts_at || "")));
 }
+
+async function loadAdminEvents() {
+  try {
+    const resp = await fetch(`${API_BASE}/admin/events`);
+    if (!resp.ok) return;
+    const data = await resp.json();
+    if (Array.isArray(data.events)) {
+      state.events = data.events;
+    }
+    if (currentTab === "events" || currentTab === "analytics") {
+      renderTab(currentTab);
+    }
+  } catch (_) { }
+}
+
+function toLocalDatetimeInput(iso) {
+  if (!iso) return "2027-02-20T16:00";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "2027-02-20T16:00";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function eventStatusBadge(st) {
+  if (st === "PUBLISHED") return `<span class="badge-green">LIVE</span>`;
+  if (st === "CLOSED") return `<span class="badge-amber">CLOSED</span>`;
+  if (st === "PAUSED") return `<span class="badge-slate">PAUSED</span>`;
+  return `<span class="badge-red">CANCELLED</span>`;
+}
+
+function renderEvents() {
+  const published = state.events.filter((e) => e.status === "PUBLISHED").length;
+  const closedOrCancelled = state.events.filter((e) => e.status === "CLOSED" || e.status === "CANCELLED").length;
+  const totalSeats = state.events.reduce((a, e) => a + Number(e.total_seats || 0), 0);
+  const availSeats = state.events.reduce((a, e) => a + Number(e.available_seats || 0), 0);
+  const totalCheckedIn = state.events.reduce((a, e) => a + Number(e.checked_in_attendees || 0), 0);
+  const totalCheckedInRev = state.events.reduce((a, e) => a + Number(e.checked_in_revenue_inr || 0), 0);
+
+  const rows = state.events.length === 0
+    ? `<tr><td colspan="7" class="muted sm" style="text-align:center;padding:24px;">Loading live catalog from Core API (:8000)… <button class="btn-ghost" onclick="loadAdminEvents()">Retry</button></td></tr>`
+    : state.events
+        .map((e) => {
+          const total = Math.max(1, Number(e.total_seats || 1));
+          const avail = Number(e.available_seats ?? total);
+          const booked = Math.max(0, total - avail);
+          const pct = Math.min(100, Math.round((booked / total) * 100));
+          const isCancelled = e.status === "CANCELLED";
+          const nextToggle = e.status === "CLOSED" ? "PUBLISHED" : "CLOSED";
+          return `
+          <tr>
+            <td>
+              <strong>${escHtml(e.title)}</strong>
+              <div class="muted xs">${escHtml(e.organizer || "SprintX")} · <span class="kyc-chip">${escHtml(e.booking_kind || "EVENT")}</span></div>
+            </td>
+            <td>
+              <div>${escHtml(e.date_line || "—")}</div>
+              <div class="muted xs">${escHtml(e.venue || "")} (${escHtml(e.city || "")})</div>
+            </td>
+            <td><strong>${Number(e.price_inr) === 0 ? "Free" : `₹${escHtml(e.price_inr)}`}</strong></td>
+            <td>
+              <div><strong>${booked}</strong> / ${total} <span class="muted xs">(${avail} left)</span></div>
+              <div class="seat-bar-wrap"><div class="seat-bar-fill ${pct >= 90 ? "full" : ""}" style="width:${pct}%"></div></div>
+            </td>
+            <td>
+              <strong>${escHtml(e.prebooked_seats || 0)}</strong> booked · <strong style="color:#34d399">${escHtml(e.checked_in_attendees || 0)}</strong> attended
+              <div class="muted xs">₹${escHtml(e.revenue_inr || 0)} booked · ₹${escHtml(e.checked_in_revenue_inr || 0)} checked-in</div>
+            </td>
+            <td>${eventStatusBadge(e.status)}</td>
+            <td>
+              <div class="event-action-row">
+                <button class="btn-purple-sm" onclick="openEventEditor('${escHtml(e.id)}')">Edit</button>
+                ${!isCancelled ? `<button class="btn-amber" onclick="sendEventReminder('${escHtml(e.id)}')">1h Alert</button>` : ""}
+                ${!isCancelled ? `<button class="btn-ghost" onclick="setEventStatus('${escHtml(e.id)}','${nextToggle}')">${e.status === "CLOSED" ? "Reopen" : "Close"}</button>` : ""}
+                <button class="btn-ghost" onclick="viewEventTickets('${escHtml(e.id)}')">Tickets</button>
+                ${!isCancelled ? `<button class="btn-red" onclick="cancelAdminEventPrompt('${escHtml(e.id)}')">Cancel</button>` : ""}
+              </div>
+            </td>
+          </tr>`;
+        })
+        .join("");
+
+  return `
+    <div class="kpi-grid" style="margin-bottom:14px;">
+      <div class="glass-card kpi-card"><div class="kpi-label">Live Events</div><div class="kpi-value">${published}</div><div class="kpi-delta">${state.events.length} total in catalog</div></div>
+      <div class="glass-card kpi-card"><div class="kpi-label">Attended (QR Scan)</div><div class="kpi-value">${totalCheckedIn}</div><div class="kpi-delta">₹${totalCheckedInRev} checked-in rev</div></div>
+      <div class="glass-card kpi-card"><div class="kpi-label">Open Capacity</div><div class="kpi-value">${availSeats}</div><div class="kpi-delta">of ${totalSeats} total seats</div></div>
+      <div class="glass-card kpi-card"><div class="kpi-label">Closed / Cancelled</div><div class="kpi-value">${closedOrCancelled}</div><div class="kpi-delta">Host cancel = 100% refund</div></div>
+    </div>
+    <div class="glass-card table-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
+        <p class="muted sm">Every create / edit / close / cancel syncs immediately to Mobile &amp; Web apps via WebSocket. BookMyShow policy: User &gt;24h = 50% base refund, ≤24h = ₹0, Host cancel = 100% refund.</p>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-ghost" onclick="loadAdminEvents()">Refresh</button>
+          <button class="btn-primary sm" onclick="openEventEditor(null)">+ Host / Create Event</button>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Event &amp; Host</th><th>Date, Time &amp; Venue</th><th>Price</th><th>Seats &amp; Slots</th><th>Prebookings</th><th>Status</th><th>Admin Controls</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+window.openEventEditor = (eventId) => {
+  editingEventId = eventId;
+  const ev = eventId ? state.events.find((x) => x.id === eventId) : null;
+  const bannerOptions = EVENT_BANNER_PRESETS.map(
+    ([val, label]) => `<option value="${val}" ${ev?.banner_asset === val ? "selected" : ""}>${label}</option>`
+  ).join("");
+  const cityOptions = Object.keys(EVENT_CITY_COORDS)
+    .map((c) => `<option value="${c}" ${(ev?.city || "Hyderabad") === c ? "selected" : ""}>${c}</option>`)
+    .join("");
+  const root = document.getElementById("drawer-root");
+  root.innerHTML = `
+    <div class="drawer-backdrop" onclick="if(event.target===this) closeEventEditor()">
+      <div class="glass-card drawer-panel" style="max-width:560px;">
+        <div class="ev-drawer-head">
+          <h3>${ev ? "Edit Live Event" : "Host / Create New Event"}</h3>
+          <button class="btn-ghost" onclick="closeEventEditor()">✕</button>
+        </div>
+        <div class="event-form-grid">
+          <div class="form-group span-2" style="margin:0"><label>Event Title</label><input id="ev-title" value="${escHtml(ev?.title || "")}" placeholder="AI Builders Night @T-Hub" /></div>
+          <div class="form-group" style="margin:0"><label>Start Date &amp; Time</label><input id="ev-start" type="datetime-local" value="${toLocalDatetimeInput(ev?.starts_at)}" /></div>
+          <div class="form-group" style="margin:0"><label>End Date &amp; Time</label><input id="ev-end" type="datetime-local" value="${toLocalDatetimeInput(ev?.ends_at || ev?.starts_at)}" /></div>
+          <div class="form-group span-2" style="margin:0"><label>Venue Address</label><input id="ev-venue" value="${escHtml(ev?.venue || "")}" placeholder="T-Hub Phase 2 Atrium, Hyderabad" /></div>
+          <div class="form-group" style="margin:0"><label>City</label><select id="ev-city">${cityOptions}</select></div>
+          <div class="form-group" style="margin:0"><label>Type</label><select id="ev-kind"><option value="EVENT" ${ev?.booking_kind === "COHORT" ? "" : "selected"}>EVENT</option><option value="COHORT" ${ev?.booking_kind === "COHORT" ? "selected" : ""}>COHORT</option></select></div>
+          <div class="form-group" style="margin:0"><label>Host / Organizer</label><input id="ev-org" value="${escHtml(ev?.organizer || "SprintX Global")}" /></div>
+          <div class="form-group" style="margin:0"><label>Host Badge / Role</label><input id="ev-org-role" value="${escHtml(ev?.organizer_role || "Verified Innovation Hub")}" /></div>
+          <div class="form-group" style="margin:0"><label>Ticket Price (₹ · 0 = Free)</label><input id="ev-price" type="number" min="0" value="${escHtml(ev?.price_inr ?? 499)}" /></div>
+          <div class="form-group" style="margin:0"><label>Total Seats</label><input id="ev-seats" type="number" min="1" value="${escHtml(ev?.total_seats ?? 120)}" /></div>
+          <div class="form-group" style="margin:0"><label>Cover Preset</label><select id="ev-banner">${bannerOptions}</select></div>
+          <div class="form-group" style="margin:0"><label>Status</label><select id="ev-status" ${ev?.status === "CANCELLED" ? "disabled" : ""}><option value="PUBLISHED" ${ev?.status === "PUBLISHED" || !ev ? "selected" : ""}>PUBLISHED (Live)</option><option value="CLOSED" ${ev?.status === "CLOSED" ? "selected" : ""}>CLOSED (Sold Out / Stopped)</option><option value="PAUSED" ${ev?.status === "PAUSED" ? "selected" : ""}>PAUSED (Hidden Draft)</option></select></div>
+          <div class="form-group span-2" style="margin:0"><label>Custom Cover Image URL (optional, overrides preset)</label><input id="ev-cover-url" value="${escHtml(ev?.custom_cover_url || "")}" placeholder="https://cdn.sprintxapp.com/events/banner.jpg" /></div>
+          <div class="form-group span-2" style="margin:0"><label>Tags (comma separated)</label><input id="ev-tags" value="${escHtml((ev?.tags || ["Startup", "Networking"]).join(", "))}" /></div>
+          <div class="form-group span-2" style="margin:0"><label>About Event</label><textarea id="ev-about" class="drawer-textarea" placeholder="Agenda, speakers & pitch details...">${escHtml(ev?.about || "")}</textarea></div>
+        </div>
+        <div class="drawer-actions" style="margin-top:14px;justify-content:flex-end;">
+          <button class="btn-ghost" onclick="closeEventEditor()">Cancel</button>
+          <button class="btn-primary sm" onclick="saveEventFromEditor()">${ev ? "Save & Sync Live" : "Publish Event Live"}</button>
+        </div>
+      </div>
+    </div>`;
+};
+
+window.closeEventEditor = () => {
+  editingEventId = null;
+  document.getElementById("drawer-root").innerHTML = "";
+};
+
+window.saveEventFromEditor = async () => {
+  const title = document.getElementById("ev-title")?.value?.trim();
+  const venue = document.getElementById("ev-venue")?.value?.trim();
+  const city = document.getElementById("ev-city")?.value || "Hyderabad";
+  const startRaw = document.getElementById("ev-start")?.value;
+  const endRaw = document.getElementById("ev-end")?.value;
+  if (!title || !venue || !startRaw) {
+    showToast("Title, Venue & Start Date/Time required.");
+    return;
+  }
+  const coords = EVENT_CITY_COORDS[city] || EVENT_CITY_COORDS.Hyderabad;
+  const payload = {
+    title,
+    starts_at: new Date(startRaw).toISOString(),
+    ends_at: endRaw ? new Date(endRaw).toISOString() : null,
+    venue,
+    city,
+    latitude: coords.lat,
+    longitude: coords.lng,
+    organizer: document.getElementById("ev-org")?.value?.trim() || "SprintX Global",
+    organizer_role: document.getElementById("ev-org-role")?.value?.trim() || "Verified Ecosystem Host",
+    price_inr: Math.max(0, Number(document.getElementById("ev-price")?.value) || 0),
+    total_seats: Math.max(1, Number(document.getElementById("ev-seats")?.value) || 100),
+    banner_asset: document.getElementById("ev-banner")?.value || "assets/images/event_ai_robotics.jpg",
+    custom_cover_url: document.getElementById("ev-cover-url")?.value?.trim() || null,
+    tags: (document.getElementById("ev-tags")?.value || "").split(",").map((s) => s.trim()).filter(Boolean),
+    booking_kind: document.getElementById("ev-kind")?.value || "EVENT",
+    about: document.getElementById("ev-about")?.value?.trim() || "",
+    status: document.getElementById("ev-status")?.value || "PUBLISHED",
+  };
+  try {
+    const url = editingEventId
+      ? `${API_BASE}/admin/events/${encodeURIComponent(editingEventId)}`
+      : `${API_BASE}/admin/events`;
+    const method = editingEventId ? "PATCH" : "POST";
+    const resp = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json();
+    if (!resp.ok) { showToast(data.detail || "Save failed"); return; }
+    upsertCatalogEvent(data.event);
+    closeEventEditor();
+    renderTab("events");
+    showToast(`✓ Synced "${data.event.title}" live to User App!`);
+  } catch (_) {
+    showToast("Could not reach Core API (:8000)");
+  }
+};
+
+window.setEventStatus = async (eventId, nextStatus) => {
+  try {
+    const resp = await fetch(`${API_BASE}/admin/events/${encodeURIComponent(eventId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: nextStatus }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) { showToast(data.detail || "Status update failed"); return; }
+    upsertCatalogEvent(data.event);
+    renderTab("events");
+    showToast(`✓ Event marked ${nextStatus} & synced live!`);
+  } catch (_) {
+    showToast("Could not reach Core API (:8000)");
+  }
+};
+
+window.cancelAdminEventPrompt = async (eventId) => {
+  const ev = state.events.find((x) => x.id === eventId);
+  if (!ev) return;
+  const reason = window.prompt(
+    `Cancel "${ev.title}"?\nAll active ticket holders automatically receive 100% REFUND.\nEnter reason:`,
+    "Schedule change by host. 100% refund initiated."
+  );
+  if (reason === null) return;
+  try {
+    const resp = await fetch(`${API_BASE}/admin/events/${encodeURIComponent(eventId)}/cancel`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) { showToast(data.detail || "Cancel failed"); return; }
+    upsertCatalogEvent(data.event);
+    await loadAdminTracking();
+    renderTab("events");
+    showToast(`✓ Event cancelled · ${data.refunded_tickets || 0} attendee(s) queued for 100% refund!`);
+  } catch (_) {
+    showToast("Could not reach Core API (:8000)");
+  }
+};
+
+window.viewEventTickets = (eventId) => {
+  currentBookingSubtab = "events";
+  renderTab("bookings");
+  showToast(`Filtered Bookings → Event Tickets (${eventId})`);
+};
+
+window.sendEventReminder = async (eventId) => {
+  try {
+    const resp = await fetch(`${API_BASE}/admin/events/${encodeURIComponent(eventId)}/send-reminder`, {
+      method: "POST",
+    });
+    const data = await resp.json();
+    if (!resp.ok) { showToast(data.detail || "Reminder failed"); return; }
+    showToast(`✓ 1-Hour Reminder pushed live for "${data.reminder?.title}"!`);
+  } catch (_) {
+    showToast("Could not reach Core API (:8000)");
+  }
+};
 
 function upsertEventTicket(t) {
   if (!t || !t.ticket_code) return;
@@ -725,11 +1018,11 @@ function renderBookings() {
           <td><span class="kyc-chip">${escHtml(t.booking_kind || "EVENT")}</span> <strong>${escHtml(t.event_title)}</strong><div class="muted xs">${escHtml(t.attendee_name || "Guest")} · ${escHtml(t.city || "")}</div></td>
           <td>${escHtml(t.qty)}</td>
           <td>${t.promo_code ? `<span class="badge-amber">${escHtml(t.promo_code)}</span>` : "—"}</td>
-          <td>₹${escHtml(t.total_inr)}</td>
+          <td>₹${escHtml(t.total_inr)}${Number(t.refund_amount_inr || 0) > 0 ? `<div class="muted xs">Refund ₹${escHtml(t.refund_amount_inr)} (${escHtml(t.refund_pct || 0)}%)</div>` : ""}</td>
           <td>${t.invoice_emailed_at ? `<span class="badge-green">EMAILED</span>` : `<span class="badge-amber">PENDING</span>`}</td>
-          <td><span class="${t.status === "VALID" || t.status === "CHECKED_IN" ? "badge-green" : "badge-red"}">${escHtml(t.status)}</span></td>
+          <td><span class="${t.status === "VALID" || t.status === "CHECKED_IN" ? "badge-green" : (t.status === "CANCELLED" ? "badge-slate" : "badge-amber")}">${escHtml(t.status)}${t.cancelled_by ? ` · ${escHtml(t.cancelled_by)}` : ""}</span></td>
           <td>
-            ${t.status === "VALID" ? `<button class="btn-green" onclick="checkInEventTicket('${escHtml(t.ticket_code)}')">Check-In</button> <button class="btn-red" onclick="cancelEventTicket('${escHtml(t.ticket_code)}')">Refund/Release</button>` : "—"}
+            ${t.status === "VALID" ? `<button class="btn-green" onclick="checkInEventTicket('${escHtml(t.ticket_code)}')">Check-In</button> <button class="btn-red" onclick="cancelEventTicket('${escHtml(t.ticket_code)}')">Cancel (Policy)</button>` : "—"}
           </td>
         </tr>`
           )
@@ -783,7 +1076,8 @@ window.cancelEventTicket = async (code) => {
     if (!resp.ok) { showToast(data.detail || "Cancel failed"); return; }
     upsertEventTicket(data.ticket);
     renderTab("bookings");
-    showToast(`✓ Refunded/released ${code}`);
+    showToast(data.policy_note || `✓ Updated ${code} → ${data.ticket?.status}`);
+    await loadAdminEvents();
   } catch (_) { showToast("Could not reach Core API (:8000)"); }
 };
 
@@ -1040,6 +1334,7 @@ document.getElementById("login-btn").addEventListener("click", () => {
     renderTab("analytics");
     updateApprovalsBadge();
     loadAdminApplications();
+    loadAdminEvents();
     loadAdminTracking();
     connectWebSocket();
   } else {

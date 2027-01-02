@@ -64,6 +64,11 @@ class Settings(BaseSettings):
     smtp_pass: str = ""
     kyc_storage_dir: str = "storage/private_kyc"
 
+    # Universal QR verification & 1-hour event reminder settings
+    # Override in production with PUBLIC_VERIFY_BASE_URL=https://api.sprintxapp.com
+    public_verify_base_url: str = "http://127.0.0.1:8000"
+    admin_checkin_passcode: str = "sprintx-admin"
+
     @property
     def google_oauth_configured(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret)

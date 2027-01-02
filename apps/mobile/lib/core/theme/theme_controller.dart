@@ -4,19 +4,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Three core selectable SprintX theme presets derived from the user's color plates.
 enum SprintXThemePreset {
   signature(
-    label: 'SprintX Signature',
-    subtitle: 'Our core brand look (Indigo + Violet)',
+    label: 'SprintX Liquid Glass',
+    subtitle: 'Signature Violet + Electric Sky Glass',
     heroStart: Color(0xFF281096),
     heroEnd: Color(0xFF6B42F6),
-    lightPrimary: Color(0xFF4F1CEB),
-    lightSecondary: Color(0xFF1B4FE0),
-    lightCanvas: Color(0xFFFFFFFF),
+    lightPrimary: Color(0xFF6D28D9),
+    lightSecondary: Color(0xFF0EA5E9),
+    lightCanvas: Color(0xFFF3ECFF),
     lightSurface: Color(0xFFFFFFFF),
-    darkPrimary: Color(0xFF9B7BFF),
-    darkSecondary: Color(0xFF3B82F6),
-    darkCanvas: Color(0xFF050508),
-    darkSurface: Color(0xFF10101A),
+    darkPrimary: Color(0xFF7C3AED),
+    darkSecondary: Color(0xFF0EA5E9),
+    darkCanvas: Color(0xFF090814),
+    darkSurface: Color(0xFF100E1E),
   ),
+  // Parked for future Pro / white-label customization (UI selector commented out in Settings).
   emerald(
     label: 'Emerald Growth',
     subtitle: 'Calm, premium & growth-focused (Emerald + Teal)',
@@ -76,9 +77,11 @@ enum SprintXThemePreset {
 }
 
 enum SprintXFontPairing {
+  inter('Inter', 'Crisp modern startup neo-grotesk'),
+  poppins('Poppins', 'Clean balanced open-source style'),
+  // Parked options for future Pro / white-label customization:
   jakartaInter('Plus Jakarta Sans', 'Sharp modern startup feel'),
   manropeInter('Manrope', 'Geometric & crisp numbers'),
-  poppins('Poppins', 'Clean balanced open-source style'),
   caveatInter('Caveat', 'Expressive handwritten founder style');
 
   const SprintXFontPairing(this.label, this.description);
@@ -99,7 +102,7 @@ class AppSettingsState {
   const AppSettingsState({
     this.themeMode = ThemeMode.light,
     this.preset = SprintXThemePreset.signature,
-    this.fontPairing = SprintXFontPairing.jakartaInter,
+    this.fontPairing = SprintXFontPairing.inter,
     this.fontWeight = SprintXFontWeight.regular,
     this.textScale = 1.0,
     this.hapticsEnabled = true,

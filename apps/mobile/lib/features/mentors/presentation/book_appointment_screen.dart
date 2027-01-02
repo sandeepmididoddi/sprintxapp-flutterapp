@@ -168,7 +168,7 @@ class _BookAppointmentScreenState extends ConsumerState<BookAppointmentScreen> {
     final feeInr = (priceInr * mentor.commissionPercent) ~/ 100;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: SprintXGlassColors.opaqueCanvas(Theme.of(context).brightness),
       body: MeshGradientBackdrop(
         child: SafeArea(
           child: Column(

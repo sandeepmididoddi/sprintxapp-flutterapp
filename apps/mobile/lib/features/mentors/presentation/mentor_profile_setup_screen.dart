@@ -190,7 +190,7 @@ class _MentorProfileSetupScreenState
 
     return Scaffold(
       extendBodyBehindAppBar: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: SprintXGlassColors.opaqueCanvas(Theme.of(context).brightness),
       body: MeshGradientBackdrop(
         child: SafeArea(
           child: Column(

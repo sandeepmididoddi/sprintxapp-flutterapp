@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/network/auth_header.dart';
 import '../../../core/network/dio_provider.dart';
 import '../../../core/services/live_sync_service.dart';
 
@@ -756,9 +757,10 @@ class MentorsNotifier extends Notifier<MentorsState> {
   }
 
   void toggleAppConnection(String appId) {
+    bool isNowConnected = false;
     final updated = state.apps.map((app) {
       if (app.id != appId) return app;
-      final isNowConnected = app.status != IntegrationStatus.connected;
+      isNowConnected = app.status != IntegrationStatus.connected;
       return app.copyWith(
         status: isNowConnected
             ? IntegrationStatus.connected
@@ -767,6 +769,25 @@ class MentorsNotifier extends Notifier<MentorsState> {
       );
     }).toList();
     state = state.copyWith(apps: updated);
+
+    unawaited(() async {
+      try {
+        final auth = await getFirebaseAuthOptions();
+        if (auth == null) return;
+        final dio = ref.read(dioProvider);
+        if (isNowConnected) {
+          await dio.post<dynamic>(
+            '/integrations/$appId/connect',
+            data: {'account_label': 'Connected via SprintX App'},
+            options: auth,
+          );
+        } else {
+          await dio.delete<dynamic>('/integrations/$appId', options: auth);
+        }
+      } catch (_) {
+        // Safe offline/preview fallback.
+      }
+    }());
   }
 }
 

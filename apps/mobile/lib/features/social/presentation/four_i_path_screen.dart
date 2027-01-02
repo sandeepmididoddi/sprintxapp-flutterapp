@@ -73,9 +73,10 @@ class FourIPathScreen extends StatelessWidget {
     final primary = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
-      backgroundColor: isDark ? Colors.transparent : null,
+      backgroundColor: SprintXGlassColors.opaqueCanvas(Theme.of(context).brightness),
       appBar: AppBar(title: const Text('4i Path')),
-      body: ListView(
+      body: MeshGradientBackdrop(
+        child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
         children: [
           GlassContainer(
@@ -214,6 +215,117 @@ class FourIPathScreen extends StatelessWidget {
               );
             },
           ),
+          const SizedBox(height: 28),
+          // Defer watermark wordmark & boldened skyline artwork until route transition settles
+          TransitionDeferred(
+            child: Column(
+              children: [
+                Center(
+                  child: Column(
+                    children: [
+                      Opacity(
+                        opacity: isDark ? 0.86 : 0.90,
+                        child: ShaderMask(
+                          shaderCallback: (bounds) => LinearGradient(
+                            colors: isDark
+                                ? const [
+                                    Color(0xFFC084FC),
+                                    Color(0xFF60A5FA),
+                                    Color(0xFFF472B6),
+                                  ]
+                                : [
+                                    const Color(0xFF6D28D9),
+                                    primary,
+                                    SprintXGlassColors.magenta,
+                                  ],
+                          ).createShader(bounds),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 8),
+                            child: Text(
+                              'sprintxapp',
+                              style: TextStyle(
+                                fontFamily: 'Caveat',
+                                fontSize: 36,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.6,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Inspire · Innovate · Initiate · Impact',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              letterSpacing: 0.9,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.62)
+                                  : const Color(0xFF334155).withValues(alpha: 0.85),
+                            ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'SprintX Global Systems · 4i Path Stamp',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          letterSpacing: 0.6,
+                          fontWeight: FontWeight.w600,
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.42)
+                              : const Color(0xFF475569).withValues(alpha: 0.72),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                // Dual-layer micro-offset thickens thin architectural skyline lines cleanly!
+                Opacity(
+                  opacity: isDark ? 0.94 : 0.96,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Stack(
+                      children: [
+                        Transform.translate(
+                          offset: const Offset(0.55, 0.35),
+                          child: Image.asset(
+                            isDark
+                                ? 'assets/images/sprintx_skyline_dark.png'
+                                : 'assets/images/sprintx_skyline_v2.png',
+                            width: double.infinity,
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.high,
+                          ),
+                        ),
+                        Transform.translate(
+                          offset: const Offset(-0.35, -0.25),
+                          child: Image.asset(
+                            isDark
+                                ? 'assets/images/sprintx_skyline_dark.png'
+                                : 'assets/images/sprintx_skyline_v2.png',
+                            width: double.infinity,
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.high,
+                          ),
+                        ),
+                        Image.asset(
+                          isDark
+                              ? 'assets/images/sprintx_skyline_dark.png'
+                              : 'assets/images/sprintx_skyline_v2.png',
+                          width: double.infinity,
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.high,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
           // FUTURE (Phase 7 — AI/MCP parked):
           // Re-enable this card when AI Pitch Assistant is approved for launch.
           // Card(
@@ -223,6 +335,7 @@ class FourIPathScreen extends StatelessWidget {
           //   ),
           // ),
         ],
+      ),
       ),
     );
   }
